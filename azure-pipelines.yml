@@ -1,0 +1,89 @@
+trigger:
+- develop
+- qa
+- prod
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  ${{ if endsWith(variables['Build.SourceBranchName'], 'develop') }}:
+    stage: 'dev'
+    credentials: 'AWS_TESTIGOS_ELECTORALES_DES_QA'
+  ${{ if endsWith(variables['Build.SourceBranchName'], 'qa') }}:
+    stage: 'qa'
+    credentials: 'AWS_TESTIGOS_ELECTORALES_DES_QA'
+  ${{ if not(or(endsWith(variables['Build.SourceBranchName'], 'develop'), endsWith(variables['Build.SourceBranchName'], 'qa'))) }}:
+    stage: 'prod'
+    credentials: 'AWS_TESTIGOS_ELECTORALES_PROD'
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: Infraestructura-DevOps/devops_util_pipeline
+
+stages:
+- stage: Analyse
+  jobs:
+  - job: maven
+    steps:
+
+    # - script: |
+    #     npm ci
+    #     npm run test:cov
+    #   displayName: 'Install deps & run tests with coverage'
+    #   continueOnError: true
+
+    # - template: sonarqube-analysis.yml@templates
+    #   parameters:
+    #     SONAR_CONN: 'SonarQube'
+    #     SONAR_CONFIG_FILE: 'sonar-project.properties'
+    - task: file-creator@7
+      inputs:
+        filepath: '$(Build.SourcesDirectory)/.env'
+        filecontent: 'NEXT_PUBLIC_API_URL=https://seguimiento-pmo-api.actoreselectorales.com'
+        fileoverwrite: true 
+
+    - template: steps-docker-ecr.yml@templates
+      parameters:
+        AWS_CREDENTIALS: $(credentials)
+        DOCKER_PATH: '$(Build.SourcesDirectory)/Dockerfile'
+        REPOSITORY_NAME: '$(stage)-ms-map-front-v1'
+        AWS_REGION: $(AWS_REGION)
+    - task: AWSShellScript@1
+      inputs:
+        awsCredentials: 'AWS_TESTIGOS_ELECTORALES_PROD'
+        regionName: 'us-east-1'
+        scriptType: 'inline'
+        inlineScript: |
+          aws ssm send-command \
+              --document-name "AWS-RunShellScript" \
+              --targets "Key=instanceids,Values=i-0d094e40e3293d4af" \
+              --parameters 'commands=["cd /root/temporal", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
+              --comment "Actualizando contenedores en /root/temporal"
+    # - task: AWSCLI@1
+    #   inputs:
+    #     awsCredentials: $(credentials)
+    #     regionName: 'us-east-1'
+    #     awsCommand: 'ecs'
+    #     awsSubCommand: 'update-service'
+    #     awsArguments: '--cluster ECSCluster$(stage) --service $(stage)-ms-auth-v1 --force-new-deployment --deployment-configuration minimumHealthyPercent=0,maximumPercent=100 --output json'
+    #   continueOnError: true
+
+
+# - stage: Build_Docker
+#   jobs: 
+#   - job: Build_Docker 
+#     steps:
+
+    # - script: |
+    #       docker logout
+    #       aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
+    #   displayName: 'Login to AWS'
+    #   env:
+    #     AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+    #     AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+
+    
