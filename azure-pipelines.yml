@@ -43,7 +43,7 @@ stages:
     - task: file-creator@7
       inputs:
         filepath: '$(Build.SourcesDirectory)/.env'
-        filecontent: 'NEXT_PUBLIC_API_URL=https://seguimiento-pmo-api.actoreselectorales.com'
+        filecontent: 'NEXT_PUBLIC_API_URL=https://appbi-api.actoreselectorales.com'
         fileoverwrite: true 
 
     - template: steps-docker-ecr.yml@templates
