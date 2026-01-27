@@ -61,6 +61,7 @@ export default function Navbar() {
     return null;
   }
 
+  // ADMIN: Usuarios, Componentes, KPIs, Reportes | AGENTE: solo Reportes | CONSULTA: solo Reportes
   const navLinks = [
     ...(hasRole('ADMIN') ? [{
       href: '/usuarios',
@@ -68,27 +69,11 @@ export default function Navbar() {
       icon: FiUsers,
       shortLabel: 'Usu.',
     }] : []),
-    ...((hasRole('ADMIN') || hasRole('AGENTE')) ? [
-      {
-        href: '/componentes',
-        label: 'Componentes',
-        icon: FiLayers,
-        shortLabel: 'Comp.',
-      },
-      {
-        href: '/kpis',
-        label: 'KPIs',
-        icon: FiBarChart2,
-        shortLabel: 'KPIs',
-      },
-      {
-        href: '/reportes',
-        label: 'Reportes',
-        icon: FiFileText,
-        shortLabel: 'Rep.',
-      },
+    ...(hasRole('ADMIN') ? [
+      { href: '/componentes', label: 'Componentes', icon: FiLayers, shortLabel: 'Comp.' },
+      { href: '/kpis', label: 'KPIs', icon: FiBarChart2, shortLabel: 'KPIs' },
     ] : []),
-    ...(hasRole('CONSULTA') ? [{
+    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [{
       href: '/reportes',
       label: 'Reportes',
       icon: FiFileText,

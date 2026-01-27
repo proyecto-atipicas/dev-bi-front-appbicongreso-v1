@@ -478,7 +478,7 @@ function ComponentesPageContent() {
 
 export default function ComponentesPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE']}>
+    <ProtectedRoute allowedRoles={['ADMIN']}>
       <ComponentesPageContent />
     </ProtectedRoute>
   );

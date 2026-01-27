@@ -83,7 +83,7 @@ function ReportesPageContent() {
   const isAgente = hasRole('AGENTE');
   const isAdmin = hasRole('ADMIN');
   const puedeCrearReportes = isAdmin || isAgente;
-  const puedeVerDashboard = isAdmin || isConsulta;
+  const puedeVerDashboard = isAdmin || isAgente || isConsulta; // AGENTE ve toda la info del módulo (dashboard + gráficos)
 
   // Cargar estadísticas en chunks
   const loadEstadisticasEnChunks = useCallback((kpiIds: number[], delay: number = 0) => {
@@ -119,46 +119,31 @@ function ReportesPageContent() {
       // Permitir que la UI se muestre inmediatamente
       setLoading(false);
 
-      // Cargar reportes y estadísticas en background
-      const userRole = user.role?.tipo;
-      const puedeVerDashboardActual = userRole === 'ADMIN' || userRole === 'CONSULTA';
-      const esAgenteActual = userRole === 'AGENTE';
+      // ADMIN, AGENTE y CONSULTA ven todos los reportes y estadísticas del módulo
+      reportesKPIsService.getAll()
+        .then((reportesData) => {
+          setReportes(reportesData);
+        })
+        .catch(() => {
+          // Error silencioso - los reportes simplemente no se cargarán
+        });
 
-      if (puedeVerDashboardActual) {
-        // Cargar reportes en background (no bloquea la UI)
-        reportesKPIsService.getAll()
-          .then((reportesData) => {
-            setReportes(reportesData);
-          })
-          .catch(() => {
-            // Error silencioso - los reportes simplemente no se cargarán
-          });
+      // Cargar estadísticas en batch para los primeros KPIs (los más visibles)
+      const primerosKpis = activeKpis.slice(0, INITIAL_STATS_LOAD);
+      if (primerosKpis.length > 0) {
+        const kpiIds = primerosKpis.map((k) => k.id);
+        loadEstadisticasEnChunks(kpiIds);
+      }
 
-        // Cargar estadísticas en batch para los primeros KPIs (los más visibles)
-        const primerosKpis = activeKpis.slice(0, INITIAL_STATS_LOAD);
-        if (primerosKpis.length > 0) {
-          const kpiIds = primerosKpis.map((k) => k.id);
-          loadEstadisticasEnChunks(kpiIds);
+      // Cargar el resto de estadísticas en chunks usando batch
+      if (activeKpis.length > INITIAL_STATS_LOAD) {
+        const remainingKpis = activeKpis.slice(INITIAL_STATS_LOAD);
+
+        for (let i = 0; i < remainingKpis.length; i += CHUNK_SIZE) {
+          const chunk = remainingKpis.slice(i, i + CHUNK_SIZE);
+          const chunkIds = chunk.map((k) => k.id);
+          loadEstadisticasEnChunks(chunkIds, i * CHUNK_DELAY_MS);
         }
-
-        // Cargar el resto de estadísticas en chunks usando batch
-        if (activeKpis.length > INITIAL_STATS_LOAD) {
-          const remainingKpis = activeKpis.slice(INITIAL_STATS_LOAD);
-          
-          for (let i = 0; i < remainingKpis.length; i += CHUNK_SIZE) {
-            const chunk = remainingKpis.slice(i, i + CHUNK_SIZE);
-            const chunkIds = chunk.map((k) => k.id);
-            loadEstadisticasEnChunks(chunkIds, i * CHUNK_DELAY_MS);
-          }
-        }
-      } else if (esAgenteActual) {
-        reportesKPIsService.getAll(undefined, user.id)
-          .then((reportesData) => {
-            setReportes(reportesData);
-          })
-          .catch(() => {
-            // Error silencioso - los reportes simplemente no se cargarán
-          });
       }
     } catch (err: any) {
       setError('Error al cargar los datos');
@@ -284,26 +269,17 @@ function ReportesPageContent() {
       setSuccess('Reporte creado exitosamente');
       handleCloseModal();
       
-      // Recargar solo los datos necesarios
-      const userRole = user?.role?.tipo;
-      const puedeVerDashboardActual = userRole === 'ADMIN' || userRole === 'CONSULTA';
-      
-      if (puedeVerDashboardActual) {
-        // Recargar reportes y estadísticas del KPI afectado
-        const [reportesData, stat] = await Promise.all([
-          reportesKPIsService.getAll(),
-          reportesKPIsService.getEstadisticas(formData.kpiId),
-        ]);
-        setReportes(reportesData);
-        setEstadisticas((prev) => ({ ...prev, [formData.kpiId]: stat }));
-      } else {
-        const reportesData = await reportesKPIsService.getAll(undefined, user?.id);
-        setReportes(reportesData);
-      }
+      // Recargar reportes y estadísticas del KPI afectado (todos los roles ven toda la info)
+      const [reportesData, stat] = await Promise.all([
+        reportesKPIsService.getAll(),
+        reportesKPIsService.getEstadisticas(formData.kpiId),
+      ]);
+      setReportes(reportesData);
+      setEstadisticas((prev) => ({ ...prev, [formData.kpiId]: stat }));
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al crear el reporte');
     }
-  }, [formData, user, handleCloseModal]);
+  }, [formData, handleCloseModal]);
 
   const getDatosGrafico = useCallback((kpiId: number) => {
     const fechaFin = new Date();
@@ -367,11 +343,9 @@ function ReportesPageContent() {
       const component = components.find((c) => c.id === selectedComponentId);
       return `KPIs - ${component?.nombre || ''}`;
     }
-    if (isAdmin || isConsulta) {
-      return 'Reportes y Estadísticas de KPIs';
-    }
-    return 'Mis Reportes de KPIs';
-  }, [selectedComponentId, components, isAdmin, isConsulta]);
+    // ADMIN, AGENTE y CONSULTA ven el mismo título (toda la info del módulo)
+    return 'Reportes y Estadísticas de KPIs';
+  }, [selectedComponentId, components]);
 
   const pageDescription = useMemo(() => {
     if (selectedComponentId) {
@@ -381,14 +355,14 @@ function ReportesPageContent() {
       const tipoNombre = selectedTipo === 'CONTRACTUAL' ? 'Contractual' : 'Administrativo';
       return `Mostrando ${kpis.length} KPI${kpis.length !== 1 ? 's' : ''} de tipo ${tipoNombre}`;
     }
-    if (isAdmin) {
+    if (isAdmin || isAgente) {
       return 'Visualiza contadores, gráficos y crea reportes de avance de los KPIs';
     }
     if (isConsulta) {
       return 'Visualiza contadores y gráficos de comportamiento de los KPIs';
     }
-    return 'Reporta tus avances y visualiza tu historial de reportes';
-  }, [selectedComponentId, selectedTipo, kpis.length, isAdmin, isConsulta]);
+    return 'Visualiza contadores y gráficos de los KPIs';
+  }, [selectedComponentId, selectedTipo, kpis.length, isAdmin, isAgente, isConsulta]);
 
   if (authLoading || loading) {
     return (

@@ -32,6 +32,9 @@ function KPIsPageContent() {
     frecuencia: '',
     metaUmbral: '',
     responsableDato: '',
+    herramienta: '',
+    riesgoControl: '',
+    accionMitigacion: '',
     activo: true,
   });
   const [error, setError] = useState('');
@@ -92,6 +95,9 @@ function KPIsPageContent() {
         frecuencia: kpi.frecuencia || '',
         metaUmbral: kpi.metaUmbral || '',
         responsableDato: kpi.responsableDato || '',
+        herramienta: kpi.herramienta || '',
+        riesgoControl: kpi.riesgoControl || '',
+        accionMitigacion: kpi.accionMitigacion || '',
         activo: kpi.activo,
       });
     } else {
@@ -109,6 +115,9 @@ function KPIsPageContent() {
         frecuencia: '',
         metaUmbral: '',
         responsableDato: '',
+        herramienta: '',
+        riesgoControl: '',
+        accionMitigacion: '',
         activo: true,
       });
     }
@@ -660,6 +669,51 @@ function KPIsPageContent() {
                 />
               </div>
 
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Herramienta
+                </label>
+                <input
+                  type="text"
+                  value={formData.herramienta}
+                  onChange={(e) =>
+                    setFormData({ ...formData, herramienta: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Herramienta utilizada para el KPI"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Riesgo y Control
+                </label>
+                <textarea
+                  value={formData.riesgoControl}
+                  onChange={(e) =>
+                    setFormData({ ...formData, riesgoControl: e.target.value })
+                  }
+                  rows={3}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Descripción de riesgos y controles asociados"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Acción de Mitigación
+                </label>
+                <textarea
+                  value={formData.accionMitigacion}
+                  onChange={(e) =>
+                    setFormData({ ...formData, accionMitigacion: e.target.value })
+                  }
+                  rows={3}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Acciones de mitigación para los riesgos identificados"
+                />
+              </div>
+
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -711,7 +765,7 @@ function KPIsPageContent() {
 
 export default function KPIsPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE']}>
+    <ProtectedRoute allowedRoles={['ADMIN']}>
       <KPIsPageContent />
     </ProtectedRoute>
   );
