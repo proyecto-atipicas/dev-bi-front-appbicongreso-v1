@@ -50,7 +50,7 @@ stages:
       parameters:
         AWS_CREDENTIALS: $(credentials)
         DOCKER_PATH: '$(Build.SourcesDirectory)/Dockerfile'
-        REPOSITORY_NAME: '$(stage)-ms-map-front-v1'
+        REPOSITORY_NAME: '$(stage)-ms-appbi-front-v1'
         AWS_REGION: $(AWS_REGION)
     - task: AWSShellScript@1
       inputs:
