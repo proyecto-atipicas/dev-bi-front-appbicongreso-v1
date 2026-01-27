@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Link from 'next/link';
@@ -16,7 +18,24 @@ import {
 
 function HomePageContent() {
   const { user, hasRole } = useAuth();
+  const router = useRouter();
 
+  // AGENTE y CONSULTA solo tienen Reportes: llevarles directo a /reportes al entrar en /
+  useEffect(() => {
+    if (user && (hasRole('AGENTE') || hasRole('CONSULTA'))) {
+      router.replace('/reportes');
+    }
+  }, [user, hasRole, router]);
+
+  if (user && (hasRole('AGENTE') || hasRole('CONSULTA'))) {
+    return (
+      <div className="flex items-center justify-center min-h-[calc(100vh-80px)]">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+      </div>
+    );
+  }
+
+  // ADMIN: todos los módulos | AGENTE: solo Reportes | CONSULTA: solo Reportes
   const quickLinks = [
     ...(hasRole('ADMIN') ? [{
       href: '/usuarios',
@@ -27,39 +46,14 @@ function HomePageContent() {
       bgColor: 'bg-purple-50',
       iconColor: 'text-purple-600',
     }] : []),
-    ...((hasRole('ADMIN') || hasRole('AGENTE')) ? [
-      {
-        href: '/componentes',
-        label: 'Componentes',
-        description: 'Gestiona componentes del sistema',
-        icon: FiLayers,
-        color: 'from-blue-500 to-blue-600',
-        bgColor: 'bg-blue-50',
-        iconColor: 'text-blue-600',
-      },
-      {
-        href: '/kpis',
-        label: 'KPIs',
-        description: 'Parametrización de indicadores',
-        icon: FiBarChart2,
-        color: 'from-green-500 to-green-600',
-        bgColor: 'bg-green-50',
-        iconColor: 'text-green-600',
-      },
-      {
-        href: '/reportes',
-        label: 'Reportes',
-        description: 'Visualiza y crea reportes',
-        icon: FiFileText,
-        color: 'from-orange-500 to-orange-600',
-        bgColor: 'bg-orange-50',
-        iconColor: 'text-orange-600',
-      },
+    ...(hasRole('ADMIN') ? [
+      { href: '/componentes', label: 'Componentes', description: 'Gestiona componentes del sistema', icon: FiLayers, color: 'from-blue-500 to-blue-600', bgColor: 'bg-blue-50', iconColor: 'text-blue-600' },
+      { href: '/kpis', label: 'KPIs', description: 'Parametrización de indicadores', icon: FiBarChart2, color: 'from-green-500 to-green-600', bgColor: 'bg-green-50', iconColor: 'text-green-600' },
     ] : []),
-    ...(hasRole('CONSULTA') ? [{
+    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [{
       href: '/reportes',
       label: 'Reportes',
-      description: 'Consulta reportes y estadísticas',
+      description: hasRole('AGENTE') ? 'Visualiza y crea reportes de KPIs' : hasRole('CONSULTA') ? 'Consulta reportes y estadísticas' : 'Visualiza y crea reportes',
       icon: FiFileText,
       color: 'from-orange-500 to-orange-600',
       bgColor: 'bg-orange-50',

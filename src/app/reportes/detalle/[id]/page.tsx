@@ -323,9 +323,7 @@ function DetalleKPIContent() {
                 <div className="bg-blue-50 p-4 rounded-lg">
                   <p className="text-xs text-gray-500 mb-1">Último Valor</p>
                   <p className="text-2xl font-bold text-blue-600">
-                    {estadisticas?.ultimoValor !== null && estadisticas?.ultimoValor !== undefined
-                      ? estadisticas.ultimoValor.toFixed(2)
-                      : 'N/A'}
+                    {estadisticas?.ultimoValor?.toFixed(2) ?? 'N/A'}
                   </p>
                 </div>
                 <div className="bg-green-50 p-4 rounded-lg">
@@ -859,6 +857,7 @@ function DetalleKPIContent() {
                   placeholder="Ingresa observaciones adicionales (opcional)"
                 />
                 <p className="text-xs text-gray-500 mt-1">
+                  {formData.observaciones?.length ?? 0}/1000 caracteres
                 </p>
               </div>
 
@@ -894,7 +893,7 @@ function DetalleKPIContent() {
 
 export default function DetalleKPIPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
       <DetalleKPIContent />
     </ProtectedRoute>
   );
