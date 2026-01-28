@@ -1,9 +1,14 @@
 import { api } from '@/lib/api';
-import { LoginRequest, AuthResponse } from '@/types/auth';
+import { LoginRequest, AuthResponse, GoogleLoginRequest } from '@/types/auth';
 
 export const authService = {
   async login(credentials: LoginRequest): Promise<AuthResponse> {
     const response = await api.post<AuthResponse>('/auth/login', credentials);
+    return response.data;
+  },
+
+  async loginWithGoogle(credentials: GoogleLoginRequest): Promise<AuthResponse> {
+    const response = await api.post<AuthResponse>('/auth/google', credentials);
     return response.data;
   },
 

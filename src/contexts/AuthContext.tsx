@@ -8,6 +8,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
   hasRole: (role: 'ADMIN' | 'AGENTE' | 'CONSULTA') => boolean;
@@ -60,6 +61,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(fullUser);
   };
 
+  const loginWithGoogle = async (credential: string) => {
+    const response = await authService.loginWithGoogle({ credential });
+    authService.setAuthData(response.access_token, response.user);
+    // Convertir el user del response al tipo User completo
+    const fullUser: User = {
+      id: response.user.id,
+      username: response.user.username,
+      email: response.user.email,
+      nombres: response.user.nombres,
+      apellidos: response.user.apellidos,
+      telefono: undefined,
+      activo: true,
+      role: response.user.role,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setUser(fullUser);
+  };
+
   const logout = () => {
     authService.logout();
     setUser(null);
@@ -75,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         loading,
         login,
+        loginWithGoogle,
         logout,
         isAuthenticated: !!user,
         hasRole,
