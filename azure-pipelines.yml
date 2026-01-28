@@ -61,8 +61,8 @@ stages:
           aws ssm send-command \
               --document-name "AWS-RunShellScript" \
               --targets "Key=instanceids,Values=i-0d094e40e3293d4af" \
-              --parameters 'commands=["cd /root/temporal", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
-              --comment "Actualizando contenedores en /root/temporal"
+              --parameters 'commands=["cd /root/appbi", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
+              --comment "Actualizando contenedores en /root/appbi"
     # - task: AWSCLI@1
     #   inputs:
     #     awsCredentials: $(credentials)
