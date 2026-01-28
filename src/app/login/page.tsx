@@ -4,6 +4,7 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { FiLock, FiUser, FiLogIn, FiAlertCircle } from 'react-icons/fi';
+import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -11,7 +12,8 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const { login, isAuthenticated } = useAuth();
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const { login, loginWithGoogle, isAuthenticated } = useAuth();
   const router = useRouter();
 
   // Si ya está autenticado, redirigir al home
@@ -37,6 +39,33 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+    if (!credentialResponse.credential) {
+      setError('No se recibieron credenciales de Google');
+      return;
+    }
+
+    setError('');
+    setGoogleLoading(true);
+
+    try {
+      await loginWithGoogle(credentialResponse.credential);
+      router.push('/');
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message ||
+        err.message ||
+        'Error al iniciar sesión con Google. Intenta de nuevo.';
+      setError(errorMessage);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleError = () => {
+    setError('Error al conectar con Google. Intenta de nuevo.');
   };
 
   return (
@@ -126,7 +155,7 @@ export default function LoginPage() {
             {/* Botón Submit */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || googleLoading}
               className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 px-4 rounded-xl font-semibold hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-[1.02] disabled:transform-none flex items-center justify-center gap-2"
             >
               {loading ? (
@@ -143,20 +172,39 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Información de Credenciales */}
-          <div className="mt-8 p-4 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
-            <p className="text-sm font-semibold text-blue-900 mb-2">
-              🔐 Credenciales de Prueba
-            </p>
-            <div className="space-y-1 text-xs text-blue-800">
-              <p>
-                <span className="font-medium">Usuario:</span> <code className="bg-blue-100 px-2 py-0.5 rounded">admin</code>
-              </p>
-              <p>
-                <span className="font-medium">Contraseña:</span> <code className="bg-blue-100 px-2 py-0.5 rounded">admin123</code>
-              </p>
+          {/* Separador */}
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-300"></div>
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-4 bg-white/80 text-gray-500">o continúa con</span>
             </div>
           </div>
+
+          {/* Botón de Google */}
+          <div className="flex justify-center">
+            {googleLoading ? (
+              <div className="w-full flex items-center justify-center py-3 px-4 border border-gray-300 rounded-xl bg-white/50">
+                <div className="w-5 h-5 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin mr-3" />
+                <span className="text-gray-600">Conectando con Google...</span>
+              </div>
+            ) : (
+              <div className="w-full flex justify-center [&>div]:w-full [&>div>div]:w-full [&>div>div>div]:justify-center">
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                  theme="outline"
+                  size="large"
+                  width="100%"
+                  text="signin_with"
+                  shape="rectangular"
+                  logo_alignment="left"
+                />
+              </div>
+            )}
+          </div>
+
         </div>
 
         {/* Footer */}
