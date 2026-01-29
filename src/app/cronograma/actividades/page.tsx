@@ -29,6 +29,11 @@ const OPCIONES_TIPO_ELECCION = [
   'Presidente y Vicepresidente de la República',
 ] as const;
 
+/** Estado del formulario de creación: corteContractualId puede ser '' para "Ninguno" */
+type FormDataActividad = Omit<CreateActividadCronogramaRequest, 'corteContractualId'> & {
+  corteContractualId?: number | '';
+};
+
 function ActividadesContent() {
   const { hasRole } = useAuth();
   const [actividades, setActividades] = useState<ActividadCronograma[]>([]);
@@ -40,7 +45,7 @@ function ActividadesContent() {
   const [showForm, setShowForm] = useState(false);
   const [componenteIdFilter, setComponenteIdFilter] = useState<number | ''>('');
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState<CreateActividadCronogramaRequest & { corteContractualId?: number | '' }>({
+  const [formData, setFormData] = useState<FormDataActividad>({
     componenteId: 0,
     actividad: '',
     fechaInicio: new Date().toISOString().split('T')[0],
@@ -108,7 +113,7 @@ function ActividadesContent() {
       await actividadesCronogramaService.create({
         ...formData,
         componenteId: formData.componenteId,
-        corteContractualId: formData.corteContractualId === '' || formData.corteContractualId == null ? undefined : Number(formData.corteContractualId),
+        corteContractualId: (formData.corteContractualId === '' || formData.corteContractualId == null) ? undefined : Number(formData.corteContractualId),
       });
       setSuccess('Actividad registrada correctamente.');
       setShowForm(false);
@@ -498,7 +503,7 @@ function ActividadesContent() {
                 <div>
                   <label className="block text-sm font-medium mb-1">Cortes contractuales</label>
                   <select
-                    value={formData.corteContractualId ?? ''}
+                    value={formData.corteContractualId === '' || formData.corteContractualId == null ? '' : String(formData.corteContractualId)}
                     onChange={(e) => setFormData({ ...formData, corteContractualId: e.target.value === '' ? '' : Number(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
@@ -620,7 +625,7 @@ function ActividadesContent() {
                 <div>
                   <label className="block text-sm font-medium mb-1">Cortes contractuales</label>
                   <select
-                    value={editForm.corteContractualId ?? ''}
+                    value={editForm.corteContractualId != null ? String(editForm.corteContractualId) : ''}
                     onChange={(e) => setEditForm({ ...editForm, corteContractualId: e.target.value === '' ? undefined : Number(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
