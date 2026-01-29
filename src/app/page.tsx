@@ -10,9 +10,10 @@ import {
   FiLayers, 
   FiBarChart2, 
   FiFileText,
+  FiList,
+  FiTrendingUp,
   FiArrowRight,
   FiCheckCircle,
-  FiTrendingUp,
   FiActivity
 } from 'react-icons/fi';
 
@@ -50,15 +51,35 @@ function HomePageContent() {
       { href: '/componentes', label: 'Componentes', description: 'Gestiona componentes del sistema', icon: FiLayers, color: 'from-blue-500 to-blue-600', bgColor: 'bg-blue-50', iconColor: 'text-blue-600' },
       { href: '/kpis', label: 'KPIs', description: 'Parametrización de indicadores', icon: FiBarChart2, color: 'from-green-500 to-green-600', bgColor: 'bg-green-50', iconColor: 'text-green-600' },
     ] : []),
-    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [{
-      href: '/reportes',
-      label: 'Reportes',
-      description: hasRole('AGENTE') ? 'Visualiza y crea reportes de KPIs' : hasRole('CONSULTA') ? 'Consulta reportes y estadísticas' : 'Visualiza y crea reportes',
-      icon: FiFileText,
-      color: 'from-orange-500 to-orange-600',
-      bgColor: 'bg-orange-50',
-      iconColor: 'text-orange-600',
-    }] : []),
+    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [
+      {
+        href: '/reportes',
+        label: 'Reportes',
+        description: hasRole('AGENTE') ? 'Visualiza y crea reportes de KPIs' : hasRole('CONSULTA') ? 'Consulta reportes y estadísticas' : 'Visualiza y crea reportes',
+        icon: FiFileText,
+        color: 'from-orange-500 to-orange-600',
+        bgColor: 'bg-orange-50',
+        iconColor: 'text-orange-600',
+      },
+      {
+        href: '/cronograma/actividades',
+        label: 'Actividades',
+        description: 'Crear y gestionar actividades del cronograma',
+        icon: FiList,
+        color: 'from-teal-500 to-teal-600',
+        bgColor: 'bg-teal-50',
+        iconColor: 'text-teal-600',
+      },
+      {
+        href: '/cronograma/seguimiento',
+        label: 'Seguimiento',
+        description: 'Ver cronograma en vista Gantt',
+        icon: FiTrendingUp,
+        color: 'from-cyan-500 to-cyan-600',
+        bgColor: 'bg-cyan-50',
+        iconColor: 'text-cyan-600',
+      },
+    ] : []),
   ];
 
   const permissions = [

@@ -325,3 +325,14 @@ html {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* ============================================
+   CRONOGRAMA GANTT - Agrupación por componentes
+   ============================================ */
+.cronograma-gantt .bar-componente-header .bar {
+  fill: #6366f1;
+}
+.cronograma-gantt .bar-componente-header .bar-label {
+  fill: #fff;
+  font-weight: 600;
+}

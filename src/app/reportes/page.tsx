@@ -10,6 +10,7 @@ import { componentsService } from '@/services/components.service';
 import { KPI } from '@/types/kpi';
 import { Component } from '@/types/component';
 import { ReporteKPI, CreateReporteKPIRequest, EstadisticasKPI } from '@/types/reporte-kpi';
+import { formatFechaDiaMesAnio } from '@/utils/format';
 import { FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiMenu, FiXCircle, FiEye } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import {
@@ -304,14 +305,12 @@ function ReportesPageContent() {
 
     return Object.entries(porFecha)
       .map(([fecha, valores]) => ({
-        fecha: new Date(fecha).toLocaleDateString('es-ES', {
-          month: 'short',
-          day: 'numeric',
-        }),
+        fecha: formatFechaDiaMesAnio(fecha),
         valor: valores.reduce((a, b) => a + b, 0) / valores.length,
         cantidad: valores.length,
+        _orden: fecha,
       }))
-      .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime());
+      .sort((a, b) => (a._orden || '').localeCompare(b._orden || ''));
   }, [reportes]);
 
   // Calcular tendencia
@@ -705,7 +704,7 @@ function ReportesPageContent() {
                                 </h3>
                                 <p className="text-sm text-gray-600 mt-1">
                                   Valor: <span className="font-medium">{reporte.valor}</span> | Fecha:{' '}
-                                  {new Date(reporte.fecha).toLocaleDateString('es-ES')}
+                                  {formatFechaDiaMesAnio(reporte.fecha)}
                                 </p>
                                 {reporte.observaciones && (
                                   <p className="text-sm text-gray-500 mt-2">{reporte.observaciones}</p>
