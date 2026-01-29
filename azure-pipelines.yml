@@ -45,7 +45,7 @@ stages:
         filepath: '$(Build.SourcesDirectory)/.env'
         filecontent: |
           NEXT_PUBLIC_API_URL=https://appbi-api.actoreselectorales.com
-          NEXT_PUBLIC_GOOGLE_CLIENT_ID=893068264940-pa9r87dud2brd41q5q2p200cj933baof.apps.googleusercontent.com
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID=484394050557-d1854369e24iphab1jm689nin3f0n1t9.apps.googleusercontent.com
         fileoverwrite: true
 
     - template: steps-docker-ecr.yml@templates
