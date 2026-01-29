@@ -43,8 +43,10 @@ stages:
     - task: file-creator@7
       inputs:
         filepath: '$(Build.SourcesDirectory)/.env'
-        filecontent: 'NEXT_PUBLIC_API_URL=https://appbi-api.actoreselectorales.com'
-        fileoverwrite: true 
+        filecontent: |
+          NEXT_PUBLIC_API_URL=https://appbi-api.actoreselectorales.com
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID=893068264940-pa9r87dud2brd41q5q2p200cj933baof.apps.googleusercontent.com
+        fileoverwrite: true
 
     - template: steps-docker-ecr.yml@templates
       parameters:
@@ -61,8 +63,8 @@ stages:
           aws ssm send-command \
               --document-name "AWS-RunShellScript" \
               --targets "Key=instanceids,Values=i-0d094e40e3293d4af" \
-              --parameters 'commands=["cd /root/temporal", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
-              --comment "Actualizando contenedores en /root/temporal"
+              --parameters 'commands=["cd /root/appbi", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
+              --comment "Actualizando contenedores en /root/appbi"
     # - task: AWSCLI@1
     #   inputs:
     #     awsCredentials: $(credentials)

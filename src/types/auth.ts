@@ -28,6 +28,10 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface GoogleLoginRequest {
+  credential: string;
+}
+
 export interface AuthResponse {
   access_token: string;
   user: {
