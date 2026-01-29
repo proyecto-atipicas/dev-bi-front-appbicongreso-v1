@@ -8,6 +8,7 @@ import { kpisService } from '@/services/kpis.service';
 import { reportesKPIsService } from '@/services/reportes-kpis.service';
 import { KPI } from '@/types/kpi';
 import { ReporteKPI, CreateReporteKPIRequest, UpdateReporteKPIRequest, EstadisticasKPI } from '@/types/reporte-kpi';
+import { formatFechaDiaMesAnio, fechaToInputValue } from '@/utils/format';
 import { FiArrowLeft, FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiInfo, FiEdit2, FiTrash2, FiEye } from 'react-icons/fi';
 import {
   LineChart,
@@ -131,7 +132,7 @@ function DetalleKPIContent() {
     setIsEditing(false);
     setEditFormData({
       valor: reporte.valor,
-      fecha: reporte.fecha.split('T')[0],
+      fecha: fechaToInputValue(reporte.fecha),
       observaciones: reporte.observaciones || '',
     });
     setShowReporteModal(true);
@@ -213,14 +214,12 @@ function DetalleKPIContent() {
 
     return Object.entries(porFecha)
       .map(([fecha, valores]) => ({
-        fecha: new Date(fecha).toLocaleDateString('es-ES', {
-          month: 'short',
-          day: 'numeric',
-        }),
+        fecha: formatFechaDiaMesAnio(fecha),
         valor: valores.reduce((a, b) => a + b, 0) / valores.length,
         cantidad: valores.length,
+        _orden: fecha, // para ordenar por día real
       }))
-      .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime());
+      .sort((a, b) => (a._orden || '').localeCompare(b._orden || ''));
   };
 
   const tendencia =
@@ -441,11 +440,7 @@ function DetalleKPIContent() {
                       {reportes.slice(0, 10).map((reporte) => (
                         <tr key={reporte.id} className="hover:bg-gray-50 transition-colors">
                           <td className="px-3 py-2 text-sm text-gray-800">
-                            {new Date(reporte.fecha).toLocaleDateString('es-ES', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}
+                            {formatFechaDiaMesAnio(reporte.fecha)}
                           </td>
                           <td className="px-3 py-2 text-sm font-semibold text-blue-600">
                             {reporte.valor.toFixed(2)}
@@ -728,11 +723,7 @@ function DetalleKPIContent() {
                     <div>
                       <p className="text-gray-500 mb-1">Fecha del Reporte</p>
                       <p className="font-semibold text-gray-800">
-                        {new Date(selectedReporte.fecha).toLocaleDateString('es-ES', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric',
-                        })}
+                        {formatFechaDiaMesAnio(selectedReporte.fecha)}
                       </p>
                     </div>
                     <div>

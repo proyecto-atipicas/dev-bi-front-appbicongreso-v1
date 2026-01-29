@@ -13,7 +13,9 @@ import {
   FiBarChart2,
   FiUsers,
   FiLayers,
-  FiFileText
+  FiFileText,
+  FiList,
+  FiTrendingUp
 } from 'react-icons/fi';
 
 export default function Navbar() {
@@ -71,14 +73,14 @@ export default function Navbar() {
     }] : []),
     ...(hasRole('ADMIN') ? [
       { href: '/componentes', label: 'Componentes', icon: FiLayers, shortLabel: 'Comp.' },
+      { href: '/cortes-contractuales', label: 'Cortes contractuales', icon: FiFileText, shortLabel: 'Cortes' },
       { href: '/kpis', label: 'KPIs', icon: FiBarChart2, shortLabel: 'KPIs' },
     ] : []),
-    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [{
-      href: '/reportes',
-      label: 'Reportes',
-      icon: FiFileText,
-      shortLabel: 'Rep.',
-    }] : []),
+    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [
+      { href: '/reportes', label: 'Reportes', icon: FiFileText, shortLabel: 'Rep.' },
+      { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, shortLabel: 'Act.' },
+      { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, shortLabel: 'Seg.' },
+    ] : []),
   ];
 
   return (
