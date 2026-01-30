@@ -5,11 +5,34 @@ import {
   UpdateCorteContractualRequest,
 } from '@/types/corte-contractual';
 
+export interface CortesContractualesPageResult {
+  data: CorteContractual[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export const cortesContractualesService = {
   async getAll(): Promise<CorteContractual[]> {
     try {
       const response = await api.get<CorteContractual[]>('/cortes-contractuales');
       return response.data || [];
+    } catch (error) {
+      throw new Error(handleApiError(error));
+    }
+  },
+
+  async getPage(page: number, limit: number): Promise<CortesContractualesPageResult> {
+    try {
+      if (page < 1 || limit < 1) throw new Error('page y limit deben ser positivos');
+      const response = await api.get<CortesContractualesPageResult>('/cortes-contractuales', { params: { page, limit } });
+      const d = response.data;
+      return {
+        data: Array.isArray(d?.data) ? d.data : [],
+        total: Number(d?.total ?? 0),
+        page: Number(d?.page ?? page),
+        limit: Number(d?.limit ?? limit),
+      };
     } catch (error) {
       throw new Error(handleApiError(error));
     }

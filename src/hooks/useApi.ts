@@ -1,11 +1,12 @@
 // Hook personalizado para manejar llamadas a la API
 // Proporciona estado de carga, errores y funciones de actualización
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
+import { handleApiError } from '@/lib/api';
 
 interface UseApiOptions<T> {
   onSuccess?: (data: T) => void;
-  onError?: (error: any) => void;
+  onError?: (error: unknown) => void;
 }
 
 interface UseApiReturn<T> {
@@ -23,6 +24,8 @@ export function useApi<T>(
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   const execute = useCallback(
     async (...args: any[]): Promise<T | null> => {
@@ -32,21 +35,18 @@ export function useApi<T>(
       try {
         const result = await apiFunction(...args);
         setData(result);
-        options.onSuccess?.(result);
+        optionsRef.current.onSuccess?.(result);
         return result;
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message ||
-          err.message ||
-          'Ocurrió un error inesperado';
+      } catch (err) {
+        const errorMessage = handleApiError(err);
         setError(errorMessage);
-        options.onError?.(err);
+        optionsRef.current.onError?.(err);
         return null;
       } finally {
         setLoading(false);
       }
     },
-    [apiFunction, options],
+    [apiFunction],
   );
 
   const reset = useCallback(() => {

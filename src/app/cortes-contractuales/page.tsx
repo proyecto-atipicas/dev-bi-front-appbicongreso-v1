@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { cortesContractualesService } from '@/services/cortes-contractuales.service';
 import {
@@ -8,11 +8,17 @@ import {
   CreateCorteContractualRequest,
   UpdateCorteContractualRequest,
 } from '@/types/corte-contractual';
-import { FiEdit, FiTrash2, FiPower, FiX, FiSave, FiClipboard } from 'react-icons/fi';
+import { FiX, FiSave, FiClipboard, FiEdit } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+
+const ITEMS_PER_PAGE = 10;
 
 function CortesContractualesPageContent() {
   const [items, setItems] = useState<CorteContractual[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<CorteContractual | null>(null);
@@ -25,35 +31,32 @@ function CortesContractualesPageContent() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(items.length / itemsPerPage)), [items.length]);
-  const paginatedItems = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return items.slice(start, start + itemsPerPage);
-  }, [items, currentPage]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [items.length]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async (page: number = 1) => {
     try {
       setLoading(true);
-      const data = await cortesContractualesService.getAll();
-      setItems(data);
+      setError('');
+      const result = await cortesContractualesService.getPage(page, ITEMS_PER_PAGE);
+      setItems(result.data);
+      setTotalItems(result.total);
     } catch (err: unknown) {
-      setError('Error al cargar los cortes contractuales');
+      setError(err instanceof Error ? err.message : 'Error al cargar los cortes contractuales');
+      setItems([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleOpenModal = (item?: CorteContractual) => {
+  useEffect(() => {
+    loadData(currentPage);
+  }, [currentPage, loadData]);
+
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const handleOpenModal = useCallback((item?: CorteContractual) => {
     if (item) {
       setEditingItem(item);
       setFormData({
@@ -69,16 +72,16 @@ function CortesContractualesPageContent() {
     setShowModal(true);
     setError('');
     setSuccess('');
-  };
+  }, []);
 
-  const handleCloseModal = () => {
+  const handleCloseModal = useCallback(() => {
     setShowModal(false);
     setEditingItem(null);
     setError('');
     setSuccess('');
-  };
+  }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -91,31 +94,40 @@ function CortesContractualesPageContent() {
         setSuccess('Corte contractual creado correctamente');
       }
       handleCloseModal();
-      loadData();
+      loadData(currentPage);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al guardar');
     }
-  };
+  }, [editingItem, formData, handleCloseModal, loadData, currentPage]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('¿Está seguro de eliminar este corte contractual?')) return;
+  const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
+  const handleDeleteCancel = useCallback(() => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  }, [deleteLoading]);
+  const handleDeleteConfirm = useCallback(async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
+    setError('');
     try {
-      await cortesContractualesService.delete(id);
+      await cortesContractualesService.delete(deleteConfirmId);
       setSuccess('Corte contractual eliminado correctamente');
-      loadData();
+      setDeleteConfirmId(null);
+      loadData(currentPage);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al eliminar');
+    } finally {
+      setDeleteLoading(false);
     }
-  };
+  }, [deleteConfirmId, loadData, currentPage]);
 
-  const handleToggleActive = async (id: number) => {
+  const handleToggleActive = useCallback(async (id: number) => {
     try {
       await cortesContractualesService.toggleActive(id);
-      loadData();
+      loadData(currentPage);
     } catch (err: unknown) {
-      setError('Error al cambiar el estado');
+      setError(err instanceof Error ? err.message : 'Error al cambiar el estado');
     }
-  };
+  }, [loadData, currentPage]);
 
   if (loading) {
     return (
@@ -128,29 +140,32 @@ function CortesContractualesPageContent() {
   return (
     <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
-              Cortes contractuales (tabla paramétrica)
-            </h1>
+        <div className="app-page-card">
+          <div className="app-page-header">
+            <h1 className="app-page-title">Cortes contractuales</h1>
             <button
+              type="button"
               onClick={() => handleOpenModal()}
-              className="w-full sm:w-auto bg-blue-600 text-white px-4 sm:px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+              className="app-btn-primary"
             >
-              <FiClipboard size={20} />
+              <FiClipboard size={20} aria-hidden />
               Nuevo corte contractual
             </button>
           </div>
 
           {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">{error}</div>
+            <div className="mb-4">
+              <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
+            </div>
           )}
           {success && (
-            <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">{success}</div>
+            <div className="mb-4">
+              <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
+            </div>
           )}
 
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-4 py-3 text-left">Nombre</th>
@@ -161,7 +176,7 @@ function CortesContractualesPageContent() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedItems.map((item) => (
+                {items.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="border border-gray-300 px-4 py-3 font-medium">{item.nombre}</td>
                     <td className="border border-gray-300 px-4 py-3 text-gray-600">
@@ -178,43 +193,27 @@ function CortesContractualesPageContent() {
                       </span>
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
-                      <div className="flex gap-3 items-center justify-center">
-                        <button
-                          onClick={() => handleOpenModal(item)}
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="Editar"
-                        >
-                          <FiEdit size={18} />
-                        </button>
-                        <button
+                      <div className="app-actions-cell">
+                        <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
+                        <ActionIconButton
+                          variant="toggle"
                           onClick={() => handleToggleActive(item.id)}
-                          className={`p-2 rounded-lg transition-colors ${
-                            item.activo ? 'text-yellow-600 hover:bg-yellow-50' : 'text-green-600 hover:bg-green-50'
-                          }`}
-                          title={item.activo ? 'Desactivar' : 'Activar'}
-                        >
-                          <FiPower size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Eliminar"
-                        >
-                          <FiTrash2 size={18} />
-                        </button>
+                          active={item.activo}
+                        />
+                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {items.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={items.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
@@ -238,26 +237,24 @@ function CortesContractualesPageContent() {
                   </p>
                 )}
                 {item.descripcion && <p className="text-sm text-gray-600 mb-3">{item.descripcion}</p>}
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-200">
-                  <button onClick={() => handleOpenModal(item)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg">
-                    <FiEdit size={18} />
-                  </button>
-                  <button onClick={() => handleToggleActive(item.id)} className="p-2 rounded-lg">
-                    <FiPower size={18} />
-                  </button>
-                  <button onClick={() => handleDelete(item.id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg">
-                    <FiTrash2 size={18} />
-                  </button>
+                <div className="app-actions-cell justify-end pt-3 border-t border-gray-200">
+                  <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
+                  <ActionIconButton
+                    variant="toggle"
+                    onClick={() => handleToggleActive(item.id)}
+                    active={item.activo}
+                  />
+                  <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
                 </div>
               </div>
             ))}
-            {items.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={items.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
@@ -348,6 +345,18 @@ function CortesContractualesPageContent() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteConfirmId != null}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Eliminar corte contractual"
+        message="¿Está seguro de eliminar este corte contractual? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteLoading}
+      />
     </main>
   );
 }

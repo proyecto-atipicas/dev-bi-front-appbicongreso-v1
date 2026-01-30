@@ -10,6 +10,9 @@ import { KPI } from '@/types/kpi';
 import { ReporteKPI, CreateReporteKPIRequest, UpdateReporteKPIRequest, EstadisticasKPI } from '@/types/reporte-kpi';
 import { formatFechaDiaMesAnio, fechaToInputValue } from '@/utils/format';
 import { FiArrowLeft, FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiInfo, FiEdit2, FiTrash2, FiEye } from 'react-icons/fi';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import AlertBanner from '@/components/AlertBanner';
+import DetailButton from '@/components/DetailButton';
 import {
   LineChart,
   Line,
@@ -49,6 +52,8 @@ function DetalleKPIContent() {
     fecha: '',
     observaciones: '',
   });
+  const [showDeleteReporteConfirm, setShowDeleteReporteConfirm] = useState(false);
+  const [deleteReporteLoading, setDeleteReporteLoading] = useState(false);
 
   const isAgente = hasRole('AGENTE');
   const isAdmin = hasRole('ADMIN');
@@ -169,23 +174,25 @@ function DetalleKPIContent() {
     }
   };
 
-  const handleDeleteReporte = async () => {
+  const handleDeleteReporteClick = () => setShowDeleteReporteConfirm(true);
+  const handleDeleteReporteCancel = () => {
+    if (!deleteReporteLoading) setShowDeleteReporteConfirm(false);
+  };
+  const handleDeleteReporteConfirm = async () => {
     if (!selectedReporte) return;
-
-    if (!confirm('¿Está seguro de que desea eliminar este reporte?')) {
-      return;
-    }
-
+    setDeleteReporteLoading(true);
     setError('');
     setSuccess('');
-
     try {
       await reportesKPIsService.delete(selectedReporte.id);
       setSuccess('Reporte eliminado exitosamente');
+      setShowDeleteReporteConfirm(false);
       handleCloseReporteModal();
       await loadData();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al eliminar el reporte');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el reporte');
+    } finally {
+      setDeleteReporteLoading(false);
     }
   };
 
@@ -271,14 +278,13 @@ function DetalleKPIContent() {
         </div>
 
         {error && (
-          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-            {error}
+          <div className="mb-4">
+            <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
           </div>
         )}
-
         {success && (
-          <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-            {success}
+          <div className="mb-4">
+            <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
           </div>
         )}
 
@@ -446,14 +452,12 @@ function DetalleKPIContent() {
                             {reporte.valor.toFixed(2)}
                           </td>
                           <td className="px-3 py-2 text-center">
-                            <button
+                            <DetailButton
                               onClick={() => handleOpenReporteModal(reporte)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
-                              title="Ver Detalle"
-                            >
-                              <FiEye size={14} />
-                              Ver
-                            </button>
+                              label="Ver"
+                              variant="full"
+                              className="text-xs px-2 py-1"
+                            />
                           </td>
                         </tr>
                       ))}
@@ -757,7 +761,7 @@ function DetalleKPIContent() {
                       Editar
                     </button>
                     <button
-                      onClick={handleDeleteReporte}
+                      onClick={handleDeleteReporteClick}
                       className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
                     >
                       <FiTrash2 size={18} />
@@ -878,6 +882,18 @@ function DetalleKPIContent() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={showDeleteReporteConfirm}
+        onClose={handleDeleteReporteCancel}
+        onConfirm={handleDeleteReporteConfirm}
+        title="Eliminar reporte"
+        message="¿Está seguro de eliminar este reporte? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteReporteLoading}
+      />
     </main>
   );
 }

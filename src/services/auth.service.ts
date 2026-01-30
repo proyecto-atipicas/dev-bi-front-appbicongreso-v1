@@ -1,15 +1,23 @@
-import { api } from '@/lib/api';
+import { api, handleApiError } from '@/lib/api';
 import { LoginRequest, AuthResponse, GoogleLoginRequest } from '@/types/auth';
 
 export const authService = {
   async login(credentials: LoginRequest): Promise<AuthResponse> {
-    const response = await api.post<AuthResponse>('/auth/login', credentials);
-    return response.data;
+    try {
+      const response = await api.post<AuthResponse>('/auth/login', credentials);
+      return response.data;
+    } catch (error) {
+      throw new Error(handleApiError(error));
+    }
   },
 
   async loginWithGoogle(credentials: GoogleLoginRequest): Promise<AuthResponse> {
-    const response = await api.post<AuthResponse>('/auth/google', credentials);
-    return response.data;
+    try {
+      const response = await api.post<AuthResponse>('/auth/google', credentials);
+      return response.data;
+    } catch (error) {
+      throw new Error(handleApiError(error));
+    }
   },
 
   logout() {

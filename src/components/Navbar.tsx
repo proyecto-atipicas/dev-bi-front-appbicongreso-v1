@@ -8,6 +8,7 @@ import {
   FiLogOut, 
   FiUser, 
   FiChevronDown, 
+  FiChevronRight,
   FiMenu, 
   FiX,
   FiBarChart2,
@@ -15,8 +16,20 @@ import {
   FiLayers,
   FiFileText,
   FiList,
-  FiTrendingUp
+  FiTrendingUp,
+  FiRadio,
+  FiSettings
 } from 'react-icons/fi';
+
+type IconType = React.ComponentType<{ size?: number; className?: string }>;
+type NavLinkItem = { href: string; label: string; icon: IconType };
+type NavGroup = { id: string; label: string; icon: IconType; roles: string[]; children: NavLinkItem[] };
+type NavSingle = { id: string; href: string; label: string; icon: IconType; roles: string[] };
+type NavItem = NavGroup | NavSingle;
+
+function isGroup(item: NavItem): item is NavGroup {
+  return 'children' in item;
+}
 
 export default function Navbar() {
   const { user, logout, isAuthenticated, hasRole } = useAuth();
@@ -24,7 +37,10 @@ export default function Navbar() {
   const pathname = usePathname();
   const [showMenu, setShowMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
 
   const handleLogout = () => {
     logout();
@@ -33,55 +49,71 @@ export default function Navbar() {
     setShowMobileMenu(false);
   };
 
-  // Cerrar menú al hacer clic fuera
+  // Cerrar menús al hacer clic fuera
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setShowMenu(false);
+      }
+      if (navRef.current && !navRef.current.contains(target)) {
+        setOpenDropdown(null);
       }
     };
 
-    if (showMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showMenu, openDropdown]);
 
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [showMenu]);
-
-  // Obtener inicial del nombre
   const getInitial = () => {
     if (!user?.nombres) return 'U';
     return user.nombres.charAt(0).toUpperCase();
   };
 
-  // Verificar si el link está activo
   const isActive = (path: string) => pathname === path;
+  const isActiveGroup = (paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
   if (!isAuthenticated) {
     return null;
   }
 
-  // ADMIN: Usuarios, Componentes, KPIs, Reportes | AGENTE: solo Reportes | CONSULTA: solo Reportes
-  const navLinks = [
-    ...(hasRole('ADMIN') ? [{
-      href: '/usuarios',
-      label: 'Usuarios',
-      icon: FiUsers,
-      shortLabel: 'Usu.',
-    }] : []),
-    ...(hasRole('ADMIN') ? [
-      { href: '/componentes', label: 'Componentes', icon: FiLayers, shortLabel: 'Comp.' },
-      { href: '/cortes-contractuales', label: 'Cortes contractuales', icon: FiFileText, shortLabel: 'Cortes' },
-      { href: '/kpis', label: 'KPIs', icon: FiBarChart2, shortLabel: 'KPIs' },
-    ] : []),
-    ...((hasRole('ADMIN') || hasRole('AGENTE') || hasRole('CONSULTA')) ? [
-      { href: '/reportes', label: 'Reportes', icon: FiFileText, shortLabel: 'Rep.' },
-      { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, shortLabel: 'Act.' },
-      { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, shortLabel: 'Seg.' },
-    ] : []),
+  // Estructura de navegación agrupada para evitar desbordamiento y mejorar UX
+  const navStructure: NavItem[] = [
+    // Solo ADMIN: Administración (Usuarios, Componentes, Cortes, KPIs)
+    ...(hasRole('ADMIN')
+      ? [{
+          id: 'admin',
+          label: 'Administración',
+          icon: FiSettings,
+          roles: ['ADMIN'],
+          children: [
+            { href: '/usuarios', label: 'Usuarios', icon: FiUsers },
+            { href: '/componentes', label: 'Componentes', icon: FiLayers },
+            { href: '/cortes-contractuales', label: 'Cortes contractuales', icon: FiFileText },
+            { href: '/kpis', label: 'KPIs', icon: FiBarChart2 },
+          ],
+        } as NavGroup]
+      : []),
+    // Todos: Reportes (enlace directo)
+    { id: 'reportes', href: '/reportes', label: 'Reportes', icon: FiBarChart2, roles: ['ADMIN', 'AGENTE', 'CONSULTA'] },
+    // Todos: Cronograma (Actividades + Seguimiento)
+    {
+      id: 'cronograma',
+      label: 'Cronograma',
+      icon: FiList,
+      roles: ['ADMIN', 'AGENTE', 'CONSULTA'],
+      children: [
+        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList },
+        { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp },
+      ],
+    } as NavGroup,
+    // Todos: Medios
+    { id: 'medios', href: '/registros-medios', label: 'Medios', icon: FiRadio, roles: ['ADMIN', 'AGENTE', 'CONSULTA'] },
   ];
+
+  const visibleNavItems = navStructure.filter((item) =>
+    item.roles.some((r) => hasRole(r as 'ADMIN' | 'AGENTE' | 'CONSULTA'))
+  );
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/50 shadow-sm">
@@ -100,15 +132,64 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
-            {navLinks.map((link) => {
-              const Icon = link.icon;
-              const active = isActive(link.href);
+          {/* Desktop Navigation - Agrupado con dropdowns */}
+          <nav ref={navRef} className="hidden lg:flex items-center gap-1">
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              if (isGroup(item)) {
+                const open = openDropdown === item.id;
+                const active = isActiveGroup(item.children.map((c) => c.href));
+                return (
+                  <div key={item.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setOpenDropdown(open ? null : item.id)}
+                      className={`
+                        flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm
+                        transition-all duration-200
+                        ${active
+                          ? 'bg-blue-50 text-blue-700 shadow-sm'
+                          : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'
+                        }
+                      `}
+                      aria-expanded={open}
+                      aria-haspopup="true"
+                    >
+                      <Icon size={18} />
+                      <span>{item.label}</span>
+                      <FiChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                    </button>
+                    {open && (
+                      <div className="absolute left-0 top-full mt-1 py-2 min-w-[200px] bg-white rounded-xl shadow-lg border border-gray-100 z-50 animate-fade-in">
+                        {item.children.map((child) => {
+                          const ChildIcon = child.icon;
+                          const childActive = isActive(child.href);
+                          return (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              onClick={() => setOpenDropdown(null)}
+                              className={`
+                                flex items-center gap-2 px-4 py-2.5 text-sm font-medium
+                                ${childActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50'}
+                              `}
+                            >
+                              <ChildIcon size={16} className="text-gray-400" />
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              const single = item as NavSingle;
+              const active = isActive(single.href);
               return (
                 <Link
-                  key={link.href}
-                  href={link.href}
+                  key={single.id}
+                  href={single.href}
                   className={`
                     flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm
                     transition-all duration-200
@@ -119,7 +200,7 @@ export default function Navbar() {
                   `}
                 >
                   <Icon size={18} />
-                  <span>{link.label}</span>
+                  <span>{single.label}</span>
                 </Link>
               );
             })}
@@ -205,29 +286,66 @@ export default function Navbar() {
           </button>
         </div>
 
-        {/* Mobile Menu */}
+        {/* Mobile Menu - Grupos colapsables */}
         {showMobileMenu && (
           <div className="lg:hidden border-t border-gray-200 py-4 animate-slide-down">
-            <nav className="flex flex-col gap-2">
-              {navLinks.map((link) => {
-                const Icon = link.icon;
-                const active = isActive(link.href);
+            <nav className="flex flex-col gap-1">
+              {visibleNavItems.map((item) => {
+                const Icon = item.icon;
+                if (isGroup(item)) {
+                  const open = openMobileGroup === item.id;
+                  return (
+                    <div key={item.id} className="rounded-lg overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setOpenMobileGroup(open ? null : item.id)}
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon size={20} className="text-gray-500" />
+                          {item.label}
+                        </span>
+                        <FiChevronRight size={18} className={`text-gray-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+                      </button>
+                      {open && (
+                        <div className="pl-4 pr-2 pb-2 flex flex-col gap-1">
+                          {item.children.map((child) => {
+                            const ChildIcon = child.icon;
+                            const childActive = isActive(child.href);
+                            return (
+                              <Link
+                                key={child.href}
+                                href={child.href}
+                                onClick={() => setShowMobileMenu(false)}
+                                className={`
+                                  flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium
+                                  ${childActive ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-50'}
+                                `}
+                              >
+                                <ChildIcon size={18} className="text-gray-400" />
+                                {child.label}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                const single = item as NavSingle;
+                const active = isActive(single.href);
                 return (
                   <Link
-                    key={link.href}
-                    href={link.href}
+                    key={single.id}
+                    href={single.href}
                     onClick={() => setShowMobileMenu(false)}
                     className={`
                       flex items-center gap-3 px-4 py-3 rounded-lg font-medium
-                      transition-all duration-200
-                      ${active
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'
-                      }
+                      ${active ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'}
                     `}
                   >
                     <Icon size={20} />
-                    <span>{link.label}</span>
+                    <span>{single.label}</span>
                   </Link>
                 );
               })}
