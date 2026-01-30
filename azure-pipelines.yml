@@ -63,7 +63,7 @@ stages:
           aws ssm send-command \
               --document-name "AWS-RunShellScript" \
               --targets "Key=instanceids,Values=i-0d094e40e3293d4af" \
-              --parameters 'commands=["cd /root/appbi", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
+              --parameters 'commands=["cd /root/appbi", "aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 293415644319.dkr.ecr.us-east-1.amazonaws.com", "docker-compose down", "docker-compose pull", "docker-compose up -d"]' \
               --comment "Actualizando contenedores en /root/appbi"
     # - task: AWSCLI@1
     #   inputs:
