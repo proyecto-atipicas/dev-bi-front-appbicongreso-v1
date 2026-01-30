@@ -1,15 +1,21 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { usersService } from '@/services/users.service';
 import { rolesService } from '@/services/roles.service';
 import { User, Role, CreateUserRequest, UpdateUserRequest } from '@/types/auth';
-import { FiEdit, FiTrash2, FiPower, FiX, FiSave, FiUserPlus } from 'react-icons/fi';
+import { FiEdit, FiX, FiSave, FiUserPlus } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+
+const ITEMS_PER_PAGE = 10;
 
 function UsuariosPageContent() {
   const [users, setUsers] = useState<User[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -27,47 +33,43 @@ function UsuariosPageContent() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  // Calcular paginación
-  const totalPages = useMemo(() => {
-    return Math.max(1, Math.ceil(users.length / itemsPerPage));
-  }, [users.length, itemsPerPage]);
-
-  const paginatedUsers = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return users.slice(startIndex, endIndex);
-  }, [users, currentPage, itemsPerPage]);
-
-  useEffect(() => {
-    setCurrentPage(1); // Resetear a la primera página cuando cambian los usuarios
-  }, [users.length]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async (page: number = 1) => {
     try {
       setLoading(true);
-      const [usersData, rolesData] = await Promise.all([
-        usersService.getAll(),
+      setError('');
+      const [pageResult, rolesData] = await Promise.all([
+        usersService.getPage(page, ITEMS_PER_PAGE),
         rolesService.getAll(),
       ]);
-      setUsers(usersData);
+      setUsers(pageResult.data);
+      setTotalItems(pageResult.total);
       setRoles(rolesData);
       if (rolesData.length > 0 && formData.roleId === 0) {
         setFormData((prev) => ({ ...prev, roleId: rolesData[0].id }));
       }
-    } catch (err: any) {
-      setError('Error al cargar los datos');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar los datos');
+      setUsers([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleOpenModal = (user?: User) => {
+  useEffect(() => {
+    loadData(currentPage);
+  }, [currentPage, loadData]);
+
+  useEffect(() => {
+    rolesService.getAll().then(setRoles).catch(() => setRoles([]));
+  }, []);
+
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const handleOpenModal = useCallback((user?: User) => {
     if (user) {
       setEditingUser(user);
       setFormData({
@@ -96,16 +98,16 @@ function UsuariosPageContent() {
     setShowModal(true);
     setError('');
     setSuccess('');
-  };
+  }, [roles]);
 
-  const handleCloseModal = () => {
+  const handleCloseModal = useCallback(() => {
     setShowModal(false);
     setEditingUser(null);
     setError('');
     setSuccess('');
-  };
+  }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -123,36 +125,40 @@ function UsuariosPageContent() {
         setSuccess('Usuario creado exitosamente');
       }
       handleCloseModal();
-      loadData();
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message || 'Error al guardar el usuario'
-      );
+      loadData(currentPage);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al guardar el usuario');
     }
-  };
+  }, [editingUser, formData, handleCloseModal, loadData, currentPage]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('¿Estás seguro de eliminar este usuario?')) {
-      return;
-    }
-
+  const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
+  const handleDeleteCancel = useCallback(() => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  }, [deleteLoading]);
+  const handleDeleteConfirm = useCallback(async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
+    setError('');
     try {
-      await usersService.delete(id);
+      await usersService.delete(deleteConfirmId);
       setSuccess('Usuario eliminado exitosamente');
-      loadData();
-    } catch (err: any) {
-      setError('Error al eliminar el usuario');
+      setDeleteConfirmId(null);
+      loadData(currentPage);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el usuario');
+    } finally {
+      setDeleteLoading(false);
     }
-  };
+  }, [deleteConfirmId, loadData, currentPage]);
 
-  const handleToggleActive = async (id: number) => {
+  const handleToggleActive = useCallback(async (id: number) => {
     try {
       await usersService.toggleActive(id);
       loadData();
     } catch (err: any) {
       setError('Error al cambiar el estado del usuario');
     }
-  };
+  }, [loadData]);
 
   if (loading) {
     return (
@@ -165,36 +171,30 @@ function UsuariosPageContent() {
   return (
     <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
-              Gestión de Usuarios
-            </h1>
-            <button
-              onClick={() => handleOpenModal()}
-              className="w-full sm:w-auto bg-blue-600 text-white px-4 sm:px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-            >
-              <FiUserPlus size={20} />
-              <span className="hidden sm:inline">Nuevo Usuario</span>
+        <div className="app-page-card">
+          <div className="app-page-header">
+            <h1 className="app-page-title">Gestión de Usuarios</h1>
+            <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
+              <FiUserPlus size={20} aria-hidden />
+              <span className="hidden sm:inline">Nuevo usuario</span>
               <span className="sm:hidden">Nuevo</span>
             </button>
           </div>
 
           {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-              {error}
+            <div className="mb-4">
+              <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
             </div>
           )}
-
           {success && (
-            <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-              {success}
+            <div className="mb-4">
+              <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
             </div>
           )}
 
           {/* Vista de escritorio - Tabla */}
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-4 py-3 text-left">
@@ -246,52 +246,34 @@ function UsuariosPageContent() {
                       </span>
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
-                      <div className="flex gap-3 items-center justify-center">
-                        <button
-                          onClick={() => handleOpenModal(user)}
-                          className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="Editar usuario"
-                        >
-                          <FiEdit size={18} />
-                        </button>
-                        <button
+                      <div className="app-actions-cell">
+                        <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />
+                        <ActionIconButton
+                          variant="toggle"
                           onClick={() => handleToggleActive(user.id)}
-                          className={`p-2 rounded-lg transition-colors ${
-                            user.activo
-                              ? 'text-yellow-600 hover:text-yellow-800 hover:bg-yellow-50'
-                              : 'text-green-600 hover:text-green-800 hover:bg-green-50'
-                          }`}
-                          title={user.activo ? 'Desactivar usuario' : 'Activar usuario'}
-                        >
-                          <FiPower size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(user.id)}
-                          className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Eliminar usuario"
-                        >
-                          <FiTrash2 size={18} />
-                        </button>
+                          active={user.activo}
+                        />
+                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(user.id)} />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {users.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={users.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
 
           {/* Vista móvil - Cards */}
           <div className="lg:hidden space-y-4">
-            {paginatedUsers.map((user) => (
+            {users.map((user) => (
               <div
                 key={user.id}
                 className="bg-gray-50 rounded-lg p-4 border border-gray-200"
@@ -318,43 +300,25 @@ function UsuariosPageContent() {
                   <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
                     {user.role.nombre}
                   </span>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleOpenModal(user)}
-                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                      title="Editar"
-                    >
-                      <FiEdit size={18} />
-                    </button>
-                    <button
+                  <div className="app-actions-cell justify-end">
+                    <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />
+                    <ActionIconButton
+                      variant="toggle"
                       onClick={() => handleToggleActive(user.id)}
-                      className={`p-2 rounded-lg transition-colors ${
-                        user.activo
-                          ? 'text-yellow-600 hover:bg-yellow-50'
-                          : 'text-green-600 hover:bg-green-50'
-                      }`}
-                      title={user.activo ? 'Desactivar' : 'Activar'}
-                    >
-                      <FiPower size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(user.id)}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      title="Eliminar"
-                    >
-                      <FiTrash2 size={18} />
-                    </button>
+                      active={user.activo}
+                    />
+                    <ActionIconButton variant="delete" onClick={() => handleDeleteClick(user.id)} />
                   </div>
                 </div>
               </div>
             ))}
-            {users.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={users.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
@@ -546,6 +510,18 @@ function UsuariosPageContent() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteConfirmId != null}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Eliminar usuario"
+        message="¿Está seguro de eliminar este usuario? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteLoading}
+      />
     </main>
   );
 }

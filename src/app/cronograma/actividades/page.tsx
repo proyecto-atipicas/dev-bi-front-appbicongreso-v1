@@ -13,7 +13,10 @@ import { Component } from '@/types/component';
 import { CorteContractual } from '@/types/corte-contractual';
 import { formatFechaDiaMesAnio } from '@/utils/format';
 import Pagination from '@/components/Pagination';
-import { FiFolderPlus, FiSave, FiX, FiTrash2, FiEdit2, FiFileText } from 'react-icons/fi';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+import { FiFolderPlus, FiSave, FiX, FiFileText, FiEdit2 } from 'react-icons/fi';
 
 const OPCIONES_ESTADO_PLAZO = [
   'VENCIDO', 'VENCE HOY', 'CRÍTICO', 'ALERTA', 'PRONTO A VENCER', 'EN PLAZO',
@@ -69,6 +72,8 @@ function ActividadesContent() {
     fechaEvidenciaFinalizada: '',
     tramitadaPor: '',
   });
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const puedeCrear = hasRole('ADMIN') || hasRole('AGENTE');
 
@@ -148,17 +153,25 @@ function ActividadesContent() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('¿Eliminar esta actividad?')) return;
+  const handleDeleteClick = (id: number) => setDeleteConfirmId(id);
+  const handleDeleteCancel = () => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  };
+  const handleDeleteConfirm = async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
     setError('');
     setSuccess('');
     try {
-      await actividadesCronogramaService.delete(id);
+      await actividadesCronogramaService.delete(deleteConfirmId);
       setSuccess('Actividad eliminada.');
       setEditingId(null);
+      setDeleteConfirmId(null);
       await loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al eliminar');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -241,18 +254,17 @@ function ActividadesContent() {
   return (
     <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
-              Actividades del Proyecto
-            </h1>
+        <div className="app-page-card">
+          <div className="app-page-header">
+            <h1 className="app-page-title">Actividades del Proyecto</h1>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {puedeCrear && (
                 <button
+                  type="button"
                   onClick={() => { setShowForm(true); setError(''); setSuccess(''); }}
-                  className="flex-1 sm:flex-none w-full sm:w-auto bg-blue-600 text-white px-4 sm:px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                  className="app-btn-primary"
                 >
-                  <FiFolderPlus size={20} />
+                  <FiFolderPlus size={20} aria-hidden />
                   Nueva Actividad
                 </button>
               )}
@@ -260,10 +272,14 @@ function ActividadesContent() {
           </div>
 
           {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">{error}</div>
+            <div className="mb-4">
+              <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
+            </div>
           )}
           {success && (
-            <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">{success}</div>
+            <div className="mb-4">
+              <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
+            </div>
           )}
 
           {actividades.length > 0 && (
@@ -316,32 +332,23 @@ function ActividadesContent() {
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.estadoActividadEjecucion}</td>
                         {puedeCrear && (
                           <td className="border border-gray-300 px-4 py-3">
-                            <div className="flex gap-3 items-center">
-                              <button
+                            <div className="app-actions-cell">
+                              <ActionIconButton
+                                variant="edit"
                                 onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
-                                className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
-                                title="Editar"
-                              >
-                                <FiEdit2 size={18} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(a.id)}
-                                className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-                                title="Eliminar"
-                              >
-                                <FiTrash2 size={18} />
-                              </button>
+                              />
+                              <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />
                             </div>
                           </td>
                         )}
                         <td className="border border-gray-300 px-4 py-3">
                           <button
                             onClick={() => handleOpenReporteModal(a)}
-                            className="p-2 text-green-600 hover:text-green-800 hover:bg-green-50 rounded-lg transition-colors flex items-center gap-1"
+                            className="inline-flex items-center justify-center gap-1 w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
                             title="Reportar avance"
+                            aria-label="Reportar avance"
                           >
-                            <FiFileText size={18} />
-                            Reportar avance
+                            <FiFileText size={18} aria-hidden />
                           </button>
                         </td>
                       </tr>
@@ -381,27 +388,19 @@ function ActividadesContent() {
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadEjecucion}</span>
                   </div>
                   {puedeCrear && (
-                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-200">
-                      <button
+                    <div className="app-actions-cell justify-end gap-2 pt-3 border-t border-gray-200">
+                      <ActionIconButton
+                        variant="edit"
                         onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
-                        title="Editar"
-                      >
-                        <FiEdit2 size={18} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(a.id)}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-                        title="Eliminar"
-                      >
-                        <FiTrash2 size={18} />
-                      </button>
+                      />
+                      <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />
                       <button
                         onClick={() => handleOpenReporteModal(a)}
-                        className="p-2 text-green-600 hover:bg-green-50 rounded-lg"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
                         title="Reportar avance"
+                        aria-label="Reportar avance"
                       >
-                        <FiFileText size={18} /> Reportar avance
+                        <FiFileText size={18} aria-hidden />
                       </button>
                     </div>
                   )}
@@ -800,6 +799,18 @@ function ActividadesContent() {
         )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteConfirmId != null}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Eliminar actividad"
+        message="¿Está seguro de eliminar esta actividad? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteLoading}
+      />
     </main>
   );
 }

@@ -76,6 +76,114 @@
 }
 
 /* ============================================
+   SISTEMA DE UI HOMOGÉNEO - Títulos, botones, acciones
+   ============================================ */
+
+/* Título de página (h1) */
+.app-page-title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+@media (min-width: 640px) {
+  .app-page-title {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+  }
+}
+
+/* Encabezado de página (contenedor título + botón primario) */
+.app-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  align-items: flex-start;
+}
+@media (min-width: 640px) {
+  .app-page-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+/* Botón primario (Nuevo X, Crear, etc.) */
+.app-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: white;
+  background-color: #2563eb;
+  border-radius: 0.5rem;
+  transition: background-color 0.2s, color 0.2s;
+}
+.app-btn-primary:hover {
+  background-color: #1d4ed8;
+}
+@media (min-width: 640px) {
+  .app-btn-primary {
+    width: auto;
+    padding: 0.5rem 1.5rem;
+  }
+}
+
+/* Celda de acciones en tablas/cards - contenedor de iconos */
+.app-actions-cell {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Encabezados de tabla */
+.app-table th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+}
+
+/* Celdas de tabla */
+.app-table td {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: #4b5563;
+  border: 1px solid #e5e7eb;
+}
+
+/* Título de modal (h2) - consistencia tipográfica */
+.app-modal-title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+/* Contenedor de página (card blanco) */
+.app-page-card {
+  background-color: white;
+  border-radius: 1rem;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  padding: 1rem;
+}
+@media (min-width: 640px) {
+  .app-page-card {
+    padding: 1.5rem 2rem;
+  }
+}
+
+/* ============================================
    UTILIDADES RESPONSIVE
    ============================================ */
 

@@ -1,14 +1,20 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { componentsService } from '@/services/components.service';
 import { Component, ComponentType, CreateComponentRequest, UpdateComponentRequest } from '@/types/component';
-import { FiEdit, FiTrash2, FiPower, FiX, FiSave, FiFolderPlus } from 'react-icons/fi';
+import { FiEdit, FiX, FiSave, FiFolderPlus } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+
+const ITEMS_PER_PAGE = 10;
 
 function ComponentesPageContent() {
   const [components, setComponents] = useState<Component[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingComponent, setEditingComponent] = useState<Component | null>(null);
@@ -21,40 +27,32 @@ function ComponentesPageContent() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  // Calcular paginación
-  const totalPages = useMemo(() => {
-    return Math.max(1, Math.ceil(components.length / itemsPerPage));
-  }, [components.length, itemsPerPage]);
-
-  const paginatedComponents = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return components.slice(startIndex, endIndex);
-  }, [components, currentPage, itemsPerPage]);
-
-  useEffect(() => {
-    setCurrentPage(1); // Resetear a la primera página cuando cambian los componentes
-  }, [components.length]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async (page: number = 1) => {
     try {
       setLoading(true);
-      const data = await componentsService.getAll();
-      setComponents(data);
-    } catch (err: any) {
-      setError('Error al cargar los componentes');
+      setError('');
+      const result = await componentsService.getPage(page, ITEMS_PER_PAGE);
+      setComponents(result.data);
+      setTotalItems(result.total);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar los componentes');
+      setComponents([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleOpenModal = (component?: Component) => {
+  useEffect(() => {
+    loadData(currentPage);
+  }, [currentPage, loadData]);
+
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const handleOpenModal = useCallback((component?: Component) => {
     if (component) {
       setEditingComponent(component);
       setFormData({
@@ -75,16 +73,16 @@ function ComponentesPageContent() {
     setShowModal(true);
     setError('');
     setSuccess('');
-  };
+  }, []);
 
-  const handleCloseModal = () => {
+  const handleCloseModal = useCallback(() => {
     setShowModal(false);
     setEditingComponent(null);
     setError('');
     setSuccess('');
-  };
+  }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -104,30 +102,36 @@ function ComponentesPageContent() {
         err.response?.data?.message || 'Error al guardar el componente'
       );
     }
-  };
+  }, [editingComponent, formData, handleCloseModal, loadData]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('¿Estás seguro de eliminar este componente?')) {
-      return;
-    }
-
+  const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
+  const handleDeleteCancel = useCallback(() => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  }, [deleteLoading]);
+  const handleDeleteConfirm = useCallback(async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
+    setError('');
     try {
-      await componentsService.delete(id);
+      await componentsService.delete(deleteConfirmId);
       setSuccess('Componente eliminado exitosamente');
-      loadData();
-    } catch (err: any) {
-      setError('Error al eliminar el componente');
+      setDeleteConfirmId(null);
+      loadData(currentPage);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el componente');
+    } finally {
+      setDeleteLoading(false);
     }
-  };
+  }, [deleteConfirmId, loadData, currentPage]);
 
-  const handleToggleActive = async (id: number) => {
+  const handleToggleActive = useCallback(async (id: number) => {
     try {
       await componentsService.toggleActive(id);
-      loadData();
-    } catch (err: any) {
-      setError('Error al cambiar el estado del componente');
+      loadData(currentPage);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cambiar el estado del componente');
     }
-  };
+  }, [loadData, currentPage]);
 
   if (loading) {
     return (
@@ -140,35 +144,33 @@ function ComponentesPageContent() {
   return (
     <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
-              Componentes del Proyecto
-            </h1>
+        <div className="app-page-card">
+          <div className="app-page-header">
+            <h1 className="app-page-title">Componentes del Proyecto</h1>
             <button
+              type="button"
               onClick={() => handleOpenModal()}
-              className="w-full sm:w-auto bg-blue-600 text-white px-4 sm:px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+              className="app-btn-primary"
             >
-              <FiFolderPlus size={20} />
+              <FiFolderPlus size={20} aria-hidden />
               Nuevo Componente
             </button>
           </div>
 
           {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-              {error}
+            <div className="mb-4">
+              <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
             </div>
           )}
-
           {success && (
-            <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-              {success}
+            <div className="mb-4">
+              <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
             </div>
           )}
 
           {/* Vista de escritorio - Tabla */}
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-4 py-3 text-left">
@@ -189,7 +191,7 @@ function ComponentesPageContent() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedComponents.map((component) => (
+                {components.map((component) => (
                   <tr key={component.id} className="hover:bg-gray-50">
                     <td className="border border-gray-300 px-4 py-3 font-medium">
                       {component.nombre}
@@ -222,45 +224,27 @@ function ComponentesPageContent() {
                       </span>
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
-                      <div className="flex gap-3 items-center justify-center">
-                        <button
-                          onClick={() => handleOpenModal(component)}
-                          className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="Editar componente"
-                        >
-                          <FiEdit size={18} />
-                        </button>
-                        <button
+                      <div className="app-actions-cell">
+                        <ActionIconButton variant="edit" onClick={() => handleOpenModal(component)} />
+                        <ActionIconButton
+                          variant="toggle"
                           onClick={() => handleToggleActive(component.id)}
-                          className={`p-2 rounded-lg transition-colors ${
-                            component.activo
-                              ? 'text-yellow-600 hover:text-yellow-800 hover:bg-yellow-50'
-                              : 'text-green-600 hover:text-green-800 hover:bg-green-50'
-                          }`}
-                          title={component.activo ? 'Desactivar componente' : 'Activar componente'}
-                        >
-                          <FiPower size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(component.id)}
-                          className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Eliminar componente"
-                        >
-                          <FiTrash2 size={18} />
-                        </button>
+                          active={component.activo}
+                        />
+                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(component.id)} />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {components.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={components.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
@@ -304,42 +288,24 @@ function ComponentesPageContent() {
                     {component.descripcion}
                   </p>
                 )}
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-200">
-                  <button
-                    onClick={() => handleOpenModal(component)}
-                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                    title="Editar"
-                  >
-                    <FiEdit size={18} />
-                  </button>
-                  <button
+                <div className="app-actions-cell justify-end pt-3 border-t border-gray-200">
+                  <ActionIconButton variant="edit" onClick={() => handleOpenModal(component)} />
+                  <ActionIconButton
+                    variant="toggle"
                     onClick={() => handleToggleActive(component.id)}
-                    className={`p-2 rounded-lg transition-colors ${
-                      component.activo
-                        ? 'text-yellow-600 hover:bg-yellow-50'
-                        : 'text-green-600 hover:bg-green-50'
-                    }`}
-                    title={component.activo ? 'Desactivar' : 'Activar'}
-                  >
-                    <FiPower size={18} />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(component.id)}
-                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                    title="Eliminar"
-                  >
-                    <FiTrash2 size={18} />
-                  </button>
+                    active={component.activo}
+                  />
+                  <ActionIconButton variant="delete" onClick={() => handleDeleteClick(component.id)} />
                 </div>
               </div>
             ))}
-            {components.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={components.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
@@ -472,6 +438,18 @@ function ComponentesPageContent() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteConfirmId != null}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Eliminar componente"
+        message="¿Está seguro de eliminar este componente? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteLoading}
+      />
     </main>
   );
 }

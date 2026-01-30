@@ -13,6 +13,7 @@ import { ReporteKPI, CreateReporteKPIRequest, EstadisticasKPI } from '@/types/re
 import { formatFechaDiaMesAnio } from '@/utils/format';
 import { FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiMenu, FiXCircle, FiEye } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
+import DetailButton from '@/components/DetailButton';
 import {
   LineChart,
   Line,
@@ -424,14 +425,12 @@ function ReportesPageContent() {
         </div>
 
         <div className="p-4 border-t border-gray-200">
-          <button
+          <DetailButton
             onClick={() => handleToggleDetail(kpi.id)}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors text-sm border border-blue-200 hover:border-blue-300"
-            title="Ver Detalle"
-          >
-            <FiEye size={14} />
-            <span>Ver Detalle</span>
-          </button>
+            label="Ver detalle"
+            variant="full"
+            className="w-full justify-center"
+          />
         </div>
       </div>
     );
@@ -486,14 +485,12 @@ function ReportesPageContent() {
           )}
         </td>
         <td className="px-4 py-3 text-center">
-          <button
+          <DetailButton
             onClick={() => handleToggleDetail(kpi.id)}
-            className="inline-flex items-center gap-1 px-2 py-1 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors text-xs"
-            title="Ver Detalle"
-          >
-            <FiEye size={14} />
-            <span>Ver</span>
-          </button>
+            label="Ver"
+            variant="full"
+            className="text-xs px-2 py-1"
+          />
         </td>
       </tr>
     );
@@ -508,8 +505,8 @@ function ReportesPageContent() {
           {/* Contenido principal */}
           <div className="flex-1 transition-all duration-300 min-w-0">
             <div className="mb-6">
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 flex items-center gap-2">
-                <FiBarChart2 size={32} />
+              <h1 className="app-page-title flex items-center gap-2">
+                <FiBarChart2 size={28} aria-hidden />
                 {pageTitle}
               </h1>
               <p className="text-gray-600 mt-2">{pageDescription}</p>

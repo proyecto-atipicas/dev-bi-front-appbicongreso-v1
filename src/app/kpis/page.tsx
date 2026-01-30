@@ -1,16 +1,22 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { kpisService } from '@/services/kpis.service';
 import { KPI, CreateKPIRequest, UpdateKPIRequest } from '@/types/kpi';
 import { componentsService } from '@/services/components.service';
 import { Component, ComponentType } from '@/types/component';
-import { FiEdit, FiTrash2, FiPower, FiX, FiSave, FiBarChart2, FiSearch } from 'react-icons/fi';
+import { FiEdit, FiX, FiSave, FiBarChart2, FiSearch } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+
+const ITEMS_PER_PAGE = 10;
 
 function KPIsPageContent() {
   const [kpis, setKpis] = useState<KPI[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [components, setComponents] = useState<Component[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -18,7 +24,6 @@ function KPIsPageContent() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterComponente, setFilterComponente] = useState<string>('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
   const [formData, setFormData] = useState<CreateKPIRequest>({
     componenteId: 0,
     kpiNombre: '',
@@ -39,32 +44,40 @@ function KPIsPageContent() {
   });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
-  useEffect(() => {
-    loadData();
-    loadComponents();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async (page: number = 1) => {
     try {
       setLoading(true);
-      const data = await kpisService.getAll();
-      setKpis(data);
-    } catch (err: any) {
-      setError('Error al cargar los KPIs');
+      setError('');
+      const result = await kpisService.getPage(page, ITEMS_PER_PAGE);
+      setKpis(result.data);
+      setTotalItems(result.total);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar los KPIs');
+      setKpis([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const loadComponents = async () => {
+  useEffect(() => {
+    loadData(currentPage);
+  }, [currentPage, loadData]);
+
+  const loadComponents = useCallback(async () => {
     try {
       const data = await componentsService.getAll();
       setComponents(data);
-    } catch (err: any) {
-      // Error silencioso - los componentes simplemente no se cargarán
+    } catch {
+      setComponents([]);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadComponents();
+  }, [loadComponents]);
 
   // Obtener todos los componentes activos
   const getActiveComponents = () => {
@@ -155,19 +168,25 @@ function KPIsPageContent() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('¿Estás seguro de eliminar este KPI?')) {
-      return;
-    }
-
+  const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
+  const handleDeleteCancel = useCallback(() => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  }, [deleteLoading]);
+  const handleDeleteConfirm = useCallback(async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
+    setError('');
     try {
-      await kpisService.delete(id);
+      await kpisService.delete(deleteConfirmId);
       setSuccess('KPI eliminado exitosamente');
-      loadData();
-    } catch (err: any) {
-      setError('Error al eliminar el KPI');
+      setDeleteConfirmId(null);
+      loadData(currentPage);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el KPI');
+    } finally {
+      setDeleteLoading(false);
     }
-  };
+  }, [deleteConfirmId, loadData, currentPage]);
 
   const handleToggleActive = async (id: number) => {
     try {
@@ -188,18 +207,11 @@ function KPIsPageContent() {
 
   // Calcular paginación
   useEffect(() => {
-    setCurrentPage(1); // Resetear a la primera página cuando cambian los filtros
+    setCurrentPage(1);
   }, [searchTerm, filterComponente]);
 
-  const totalPages = useMemo(() => {
-    return Math.max(1, Math.ceil(filteredKPIs.length / itemsPerPage));
-  }, [filteredKPIs.length, itemsPerPage]);
-
-  const paginatedKPIs = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return filteredKPIs.slice(startIndex, endIndex);
-  }, [filteredKPIs, currentPage, itemsPerPage]);
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
 
   if (loading) {
     return (
@@ -254,8 +266,8 @@ function KPIsPageContent() {
           </div>
 
           {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-              {error}
+            <div className="mb-4">
+              <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
             </div>
           )}
 
@@ -267,7 +279,7 @@ function KPIsPageContent() {
 
           {/* Vista de escritorio - Tabla */}
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-4 py-3 text-left">Componente</th>
@@ -279,7 +291,7 @@ function KPIsPageContent() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedKPIs.map((kpi) => (
+                {filteredKPIs.map((kpi) => (
                   <tr key={kpi.id} className="hover:bg-gray-50">
                     <td className="border border-gray-300 px-4 py-3 font-medium">
                       {kpi.componenteNombre}
@@ -309,52 +321,34 @@ function KPIsPageContent() {
                       </span>
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
-                      <div className="flex gap-3 items-center justify-center">
-                        <button
-                          onClick={() => handleOpenModal(kpi)}
-                          className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="Editar KPI"
-                        >
-                          <FiEdit size={18} />
-                        </button>
-                        <button
+                      <div className="app-actions-cell">
+                        <ActionIconButton variant="edit" onClick={() => handleOpenModal(kpi)} />
+                        <ActionIconButton
+                          variant="toggle"
                           onClick={() => handleToggleActive(kpi.id)}
-                          className={`p-2 rounded-lg transition-colors ${
-                            kpi.activo
-                              ? 'text-yellow-600 hover:text-yellow-800 hover:bg-yellow-50'
-                              : 'text-green-600 hover:text-green-800 hover:bg-green-50'
-                          }`}
-                          title={kpi.activo ? 'Desactivar KPI' : 'Activar KPI'}
-                        >
-                          <FiPower size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(kpi.id)}
-                          className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Eliminar KPI"
-                        >
-                          <FiTrash2 size={18} />
-                        </button>
+                          active={kpi.activo}
+                        />
+                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(kpi.id)} />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {filteredKPIs.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={filteredKPIs.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
 
           {/* Vista móvil - Cards */}
           <div className="lg:hidden space-y-4">
-            {paginatedKPIs.map((kpi) => (
+            {filteredKPIs.map((kpi) => (
               <div
                 key={kpi.id}
                 className="bg-gray-50 rounded-lg p-4 border border-gray-200"
@@ -378,43 +372,25 @@ function KPIsPageContent() {
                       <p className="text-xs text-gray-500 mb-1">{kpi.formula}</p>
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleOpenModal(kpi)}
-                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                      title="Editar"
-                    >
-                      <FiEdit size={18} />
-                    </button>
-                    <button
+                  <div className="app-actions-cell">
+                    <ActionIconButton variant="edit" onClick={() => handleOpenModal(kpi)} />
+                    <ActionIconButton
+                      variant="toggle"
                       onClick={() => handleToggleActive(kpi.id)}
-                      className={`p-2 rounded-lg transition-colors ${
-                        kpi.activo
-                          ? 'text-yellow-600 hover:bg-yellow-50'
-                          : 'text-green-600 hover:bg-green-50'
-                      }`}
-                      title={kpi.activo ? 'Desactivar' : 'Activar'}
-                    >
-                      <FiPower size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(kpi.id)}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      title="Eliminar"
-                    >
-                      <FiTrash2 size={18} />
-                    </button>
+                      active={kpi.activo}
+                    />
+                    <ActionIconButton variant="delete" onClick={() => handleDeleteClick(kpi.id)} />
                   </div>
                 </div>
               </div>
             ))}
-            {filteredKPIs.length > 0 && (
+            {totalItems > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                totalItems={filteredKPIs.length}
-                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
           </div>
@@ -759,6 +735,18 @@ function KPIsPageContent() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteConfirmId != null}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Eliminar KPI"
+        message="¿Está seguro de eliminar este KPI? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteLoading}
+      />
     </main>
   );
 }

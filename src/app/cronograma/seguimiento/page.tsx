@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { actividadesCronogramaService } from '@/services/actividades-cronograma.service';
 import { componentsService } from '@/services/components.service';
@@ -8,8 +9,12 @@ import { usersService } from '@/services/users.service';
 import { ActividadCronograma } from '@/types/actividad-cronograma';
 import { Component } from '@/types/component';
 import type { User } from '@/types/auth';
-import CronogramaFrappeGantt from '@/components/CronogramaFrappeGantt';
 import { FiTrendingUp, FiLayers, FiCheckSquare, FiFilter, FiX, FiClock, FiUsers } from 'react-icons/fi';
+
+const CronogramaFrappeGantt = dynamic(
+  () => import('@/components/CronogramaFrappeGantt').then((mod) => mod.default),
+  { ssr: false, loading: () => <div className="h-[320px] flex items-center justify-center text-gray-500">Cargando cronograma...</div> },
+);
 import {
   BarChart,
   Bar,
