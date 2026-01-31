@@ -2,21 +2,32 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { useAuth } from '@/contexts/AuthContext';
 import { usersService } from '@/services/users.service';
 import { rolesService } from '@/services/roles.service';
-import { User, Role, CreateUserRequest, UpdateUserRequest } from '@/types/auth';
+import { userModuleRolesService, Modulo } from '@/services/user-module-roles.service';
+import { User, Role, CreateUserRequest, UpdateUserRequest, ModuleRoleType } from '@/types/auth';
 import { FiEdit, FiX, FiSave, FiUserPlus } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
+import AccesoPorModulos from '@/components/AccesoPorModulos';
 
 const ITEMS_PER_PAGE = 10;
 
 function UsuariosPageContent() {
+  const { canAccessModule } = useAuth();
+  const puedeGestionarRolesPorModulo = canAccessModule('USUARIOS', 'ADMIN');
+  const puedeCrearEditar = canAccessModule('USUARIOS', 'AGENTE');
+
   const [users, setUsers] = useState<User[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [modulos, setModulos] = useState<Modulo[]>([]);
+  const [moduleRolesEdit, setModuleRolesEdit] = useState<Record<string, ModuleRoleType>>({});
+  const [loadingModuleRoles, setLoadingModuleRoles] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -66,8 +77,20 @@ function UsuariosPageContent() {
     rolesService.getAll().then(setRoles).catch(() => setRoles([]));
   }, []);
 
+  useEffect(() => {
+    if (puedeGestionarRolesPorModulo) {
+      userModuleRolesService.getModulos().then(setModulos).catch(() => setModulos([]));
+    }
+  }, [puedeGestionarRolesPorModulo]);
+
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const selectedRoleTipo = editingUser
+    ? editingUser.role.tipo
+    : (roles.find((r) => r.id === formData.roleId)?.tipo ?? null);
+  const showModuleRolesSection =
+    puedeGestionarRolesPorModulo && selectedRoleTipo !== 'SUPER_USUARIO';
 
   const handleOpenModal = useCallback((user?: User) => {
     if (user) {
@@ -82,6 +105,18 @@ function UsuariosPageContent() {
         roleId: user.role.id,
         activo: user.activo,
       });
+      if (user.role.tipo !== 'SUPER_USUARIO' && puedeGestionarRolesPorModulo) {
+        setLoadingModuleRoles(true);
+        userModuleRolesService.getByUser(user.id).then((map) => {
+          setModuleRolesEdit(map);
+          setLoadingModuleRoles(false);
+        }).catch(() => {
+          setModuleRolesEdit({});
+          setLoadingModuleRoles(false);
+        });
+      } else {
+        setModuleRolesEdit({});
+      }
     } else {
       setEditingUser(null);
       setFormData({
@@ -94,11 +129,12 @@ function UsuariosPageContent() {
         roleId: roles[0]?.id || 0,
         activo: true,
       });
+      setModuleRolesEdit({});
     }
     setShowModal(true);
     setError('');
     setSuccess('');
-  }, [roles]);
+  }, [roles, puedeGestionarRolesPorModulo]);
 
   const handleCloseModal = useCallback(() => {
     setShowModal(false);
@@ -119,9 +155,15 @@ function UsuariosPageContent() {
           delete updateData.password;
         }
         await usersService.update(editingUser.id, updateData);
+        if (showModuleRolesSection) {
+          await userModuleRolesService.setForUser(editingUser.id, moduleRolesEdit);
+        }
         setSuccess('Usuario actualizado exitosamente');
       } else {
-        await usersService.create(formData);
+        const createdUser = await usersService.create(formData);
+        if (showModuleRolesSection && Object.keys(moduleRolesEdit).length > 0) {
+          await userModuleRolesService.setForUser(createdUser.id, moduleRolesEdit);
+        }
         setSuccess('Usuario creado exitosamente');
       }
       handleCloseModal();
@@ -129,7 +171,7 @@ function UsuariosPageContent() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al guardar el usuario');
     }
-  }, [editingUser, formData, handleCloseModal, loadData, currentPage]);
+  }, [editingUser, formData, moduleRolesEdit, showModuleRolesSection, handleCloseModal, loadData, currentPage]);
 
   const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
   const handleDeleteCancel = useCallback(() => {
@@ -169,16 +211,18 @@ function UsuariosPageContent() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
+    <div role="main" className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
         <div className="app-page-card">
           <div className="app-page-header">
             <h1 className="app-page-title">Gestión de Usuarios</h1>
-            <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
-              <FiUserPlus size={20} aria-hidden />
-              <span className="hidden sm:inline">Nuevo usuario</span>
-              <span className="sm:hidden">Nuevo</span>
-            </button>
+            {puedeCrearEditar && (
+              <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
+                <FiUserPlus size={20} aria-hidden />
+                <span className="hidden sm:inline">Nuevo usuario</span>
+                <span className="sm:hidden">Nuevo</span>
+              </button>
+            )}
           </div>
 
           {error && (
@@ -301,13 +345,15 @@ function UsuariosPageContent() {
                     {user.role.nombre}
                   </span>
                   <div className="app-actions-cell justify-end">
-                    <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />
-                    <ActionIconButton
-                      variant="toggle"
-                      onClick={() => handleToggleActive(user.id)}
-                      active={user.activo}
-                    />
-                    <ActionIconButton variant="delete" onClick={() => handleDeleteClick(user.id)} />
+                    {puedeCrearEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />}
+                    {puedeGestionarRolesPorModulo && (
+                      <ActionIconButton
+                        variant="toggle"
+                        onClick={() => handleToggleActive(user.id)}
+                        active={user.activo}
+                      />
+                    )}
+                    {puedeGestionarRolesPorModulo && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(user.id)} />}
                   </div>
                 </div>
               </div>
@@ -465,6 +511,15 @@ function UsuariosPageContent() {
                 </select>
               </div>
 
+              {showModuleRolesSection && (
+                <AccesoPorModulos
+                  modulos={modulos}
+                  value={moduleRolesEdit}
+                  onChange={setModuleRolesEdit}
+                  loading={!!editingUser && loadingModuleRoles}
+                />
+              )}
+
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -481,27 +536,10 @@ function UsuariosPageContent() {
               </div>
 
               <div className="flex gap-4 pt-4">
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors"
-                >
-                  {editingUser ? (
-                    <>
-                      <FiSave size={18} />
-                      Actualizar
-                    </>
-                  ) : (
-                    <>
-                      <FiUserPlus size={18} />
-                      Crear
-                    </>
-                  )}
+                <button type="submit" className="flex-1 app-btn-primary flex items-center justify-center gap-2">
+                  {editingUser ? (<><FiSave size={18} /> Actualizar</>) : (<><FiUserPlus size={18} /> Crear</>)}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 transition-colors"
-                >
+                <button type="button" onClick={handleCloseModal} className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2">
                   <FiX size={18} />
                   Cancelar
                 </button>
@@ -522,13 +560,13 @@ function UsuariosPageContent() {
         variant="danger"
         loading={deleteLoading}
       />
-    </main>
+    </div>
   );
 }
 
 export default function UsuariosPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN']}>
+    <ProtectedRoute moduleCode="USUARIOS" requiredRole="CONSULTA">
       <UsuariosPageContent />
     </ProtectedRoute>
   );

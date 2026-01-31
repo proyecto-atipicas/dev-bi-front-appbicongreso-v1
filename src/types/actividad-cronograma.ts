@@ -12,6 +12,8 @@ export interface ActividadCronograma {
   estadoActividadPlazo: string;
   estadoActividadEjecucion: string;
   createdAt: string;
+  /** Número de reportes de avance registrados para esta actividad (solo lectura, viene del backend). */
+  cantidadReportes?: number;
 }
 
 export interface CreateActividadCronogramaRequest {
@@ -21,6 +23,7 @@ export interface CreateActividadCronogramaRequest {
   fechaFin: string;
   tipoEleccion: string;
   corteContractualId?: number | null;
+  usuarioId: number;
   estadoActividadPlazo: string;
   estadoActividadEjecucion: string;
 }
@@ -32,6 +35,7 @@ export interface UpdateActividadCronogramaRequest {
   fechaFin?: string;
   tipoEleccion?: string;
   corteContractualId?: number | null;
+  usuarioId?: number;
   estadoActividadPlazo?: string;
   estadoActividadEjecucion?: string;
 }

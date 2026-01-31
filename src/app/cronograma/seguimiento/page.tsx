@@ -417,7 +417,7 @@ function SeguimientoContent() {
 
 export default function SeguimientoPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
+    <ProtectedRoute moduleCode="CRONOGRAMA" requiredRole="CONSULTA">
       <SeguimientoContent />
     </ProtectedRoute>
   );

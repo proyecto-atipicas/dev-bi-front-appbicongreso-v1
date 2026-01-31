@@ -16,6 +16,7 @@ export interface KPI {
   herramienta?: string;
   riesgoControl?: string;
   accionMitigacion?: string;
+  inicioMedicion?: string;
   activo: boolean;
   createdAt: string;
   updatedAt: string;
@@ -37,6 +38,7 @@ export interface CreateKPIRequest {
   herramienta?: string;
   riesgoControl?: string;
   accionMitigacion?: string;
+  inicioMedicion?: string;
   activo?: boolean;
 }
 
@@ -56,5 +58,6 @@ export interface UpdateKPIRequest {
   herramienta?: string;
   riesgoControl?: string;
   accionMitigacion?: string;
+  inicioMedicion?: string;
   activo?: boolean;
 }

@@ -3,27 +3,33 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { Role } from '@/types/auth';
+import { ModuleRoleType } from '@/types/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
+  /** Código del módulo (ej: USUARIOS, REPORTES). Si se indica, se exige el rol en ese módulo. */
+  moduleCode?: string;
+  /** Rol mínimo requerido en el módulo (CONSULTA = solo lectura, AGENTE = edición, ADMIN = total). */
+  requiredRole?: ModuleRoleType;
+  /** @deprecated Usar moduleCode + requiredRole. Lista de roles permitidos (cualquiera). */
   allowedRoles?: Array<'ADMIN' | 'AGENTE' | 'CONSULTA'>;
 }
 
 export default function ProtectedRoute({
   children,
+  moduleCode,
+  requiredRole = 'CONSULTA',
   allowedRoles,
 }: ProtectedRouteProps) {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated, canAccessModule } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    // Timeout para evitar redirecciones infinitas
     const timeout = setTimeout(() => {
       if (loading) {
         router.push('/login');
       }
-    }, 5000); // 5 segundos máximo
+    }, 5000);
 
     if (!loading) {
       clearTimeout(timeout);
@@ -31,9 +37,12 @@ export default function ProtectedRoute({
         router.push('/login');
         return;
       }
-
-      if (allowedRoles && user) {
-        const hasAccess = allowedRoles.includes(user.role.tipo);
+      if (moduleCode && requiredRole && !canAccessModule(moduleCode, requiredRole)) {
+        router.push('/');
+        return;
+      }
+      if (allowedRoles && user && !moduleCode) {
+        const hasAccess = user.isSuperUser || allowedRoles.some((r) => (user.moduleRoles && Object.values(user.moduleRoles).includes(r)));
         if (!hasAccess) {
           router.push('/');
           return;
@@ -42,7 +51,7 @@ export default function ProtectedRoute({
     }
 
     return () => clearTimeout(timeout);
-  }, [loading, isAuthenticated, user, allowedRoles, router]);
+  }, [loading, isAuthenticated, user, moduleCode, requiredRole, allowedRoles, canAccessModule, router]);
 
   if (loading) {
     return (
@@ -56,8 +65,13 @@ export default function ProtectedRoute({
     return null;
   }
 
-  if (allowedRoles && user && !allowedRoles.includes(user.role.tipo)) {
+  if (moduleCode && requiredRole && !canAccessModule(moduleCode, requiredRole)) {
     return null;
+  }
+
+  if (allowedRoles && user && !moduleCode) {
+    const hasAccess = user.isSuperUser || (user.moduleRoles && allowedRoles.some((r) => Object.values(user.moduleRoles!).includes(r)));
+    if (!hasAccess) return null;
   }
 
   return <>{children}</>;

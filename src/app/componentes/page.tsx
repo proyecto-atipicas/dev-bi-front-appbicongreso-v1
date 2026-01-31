@@ -7,6 +7,7 @@ import { Component, ComponentType, CreateComponentRequest, UpdateComponentReques
 import { FiEdit, FiX, FiSave, FiFolderPlus } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 
@@ -312,132 +313,123 @@ function ComponentesPageContent() {
         </div>
       </div>
 
-      {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                {editingComponent ? (
-                  <>
-                    <FiEdit size={24} />
-                    Editar Componente
-                  </>
-                ) : (
-                  <>
-                    <FiFolderPlus size={24} />
-                    Nuevo Componente
-                  </>
-                )}
-              </h2>
-              <button
-                onClick={handleCloseModal}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-                title="Cerrar"
-              >
-                <FiX size={24} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Nombre del Componente *
-                </label>
-                <input
-                  type="text"
-                  value={formData.nombre}
-                  onChange={(e) =>
-                    setFormData({ ...formData, nombre: e.target.value })
-                  }
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Ej: Componente de Infraestructura"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Tipo *
-                </label>
-                <select
-                  value={formData.tipo}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      tipo: e.target.value as ComponentType,
-                    })
-                  }
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value={ComponentType.CONTRACTUAL}>Contractual</option>
-                  <option value={ComponentType.ADMINISTRATIVO}>
-                    Administrativo
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Descripción
-                </label>
-                <textarea
-                  value={formData.descripcion}
-                  onChange={(e) =>
-                    setFormData({ ...formData, descripcion: e.target.value })
-                  }
-                  rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Descripción del componente (opcional)"
-                />
-              </div>
-
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="activo"
-                  checked={formData.activo}
-                  onChange={(e) =>
-                    setFormData({ ...formData, activo: e.target.checked })
-                  }
-                  className="mr-2"
-                />
-                <label htmlFor="activo" className="text-sm">
-                  Componente activo
-                </label>
-              </div>
-
-              <div className="flex gap-4 pt-4">
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors"
-                >
-                  {editingComponent ? (
-                    <>
-                      <FiSave size={18} />
-                      Actualizar
-                    </>
-                  ) : (
-                    <>
-                      <FiFolderPlus size={18} />
-                      Crear
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 transition-colors"
-                >
-                  <FiX size={18} />
-                  Cancelar
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showModal}
+        onClose={handleCloseModal}
+        title={
+          editingComponent ? (
+            <>
+              <FiEdit size={24} />
+              Editar Componente
+            </>
+          ) : (
+            <>
+              <FiFolderPlus size={24} />
+              Nuevo Componente
+            </>
+          )
+        }
+        size="sm"
+        footer={
+          <div className="flex gap-4 w-full">
+            <button
+              type="submit"
+              form="form-componente"
+              className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+            >
+              {editingComponent ? (
+                <>
+                  <FiSave size={18} />
+                  Actualizar
+                </>
+              ) : (
+                <>
+                  <FiFolderPlus size={18} />
+                  Crear
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+            >
+              <FiX size={18} />
+              Cancelar
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form id="form-componente" onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Nombre del Componente *
+            </label>
+            <input
+              type="text"
+              value={formData.nombre}
+              onChange={(e) =>
+                setFormData({ ...formData, nombre: e.target.value })
+              }
+              required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Ej: Componente de Infraestructura"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Tipo *
+            </label>
+            <select
+              value={formData.tipo}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  tipo: e.target.value as ComponentType,
+                })
+              }
+              required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value={ComponentType.CONTRACTUAL}>Contractual</option>
+              <option value={ComponentType.ADMINISTRATIVO}>
+                Administrativo
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Descripción
+            </label>
+            <textarea
+              value={formData.descripcion}
+              onChange={(e) =>
+                setFormData({ ...formData, descripcion: e.target.value })
+              }
+              rows={3}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Descripción del componente (opcional)"
+            />
+          </div>
+
+          <div className="flex items-center">
+            <input
+              type="checkbox"
+              id="activo"
+              checked={formData.activo}
+              onChange={(e) =>
+                setFormData({ ...formData, activo: e.target.checked })
+              }
+              className="mr-2"
+            />
+            <label htmlFor="activo" className="text-sm">
+              Componente activo
+            </label>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={deleteConfirmId != null}
@@ -456,7 +448,7 @@ function ComponentesPageContent() {
 
 export default function ComponentesPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN']}>
+    <ProtectedRoute moduleCode="COMPONENTES" requiredRole="CONSULTA">
       <ComponentesPageContent />
     </ProtectedRoute>
   );
