@@ -18,7 +18,7 @@ function CronogramaRedirect() {
 
 export default function CronogramaPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
+    <ProtectedRoute moduleCode="CRONOGRAMA" requiredRole="CONSULTA">
       <CronogramaRedirect />
     </ProtectedRoute>
   );

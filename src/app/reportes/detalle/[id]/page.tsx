@@ -11,6 +11,7 @@ import { ReporteKPI, CreateReporteKPIRequest, UpdateReporteKPIRequest, Estadisti
 import { formatFechaDiaMesAnio, fechaToInputValue } from '@/utils/format';
 import { FiArrowLeft, FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiInfo, FiEdit2, FiTrash2, FiEye } from 'react-icons/fi';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import DetailButton from '@/components/DetailButton';
 import {
@@ -27,7 +28,7 @@ import {
 function DetalleKPIContent() {
   const router = useRouter();
   const params = useParams();
-  const { user, hasRole } = useAuth();
+  const { user, canAccessModule, getModuleRole } = useAuth();
   const kpiId = params?.id ? parseInt(params.id as string) : null;
 
   const [kpi, setKpi] = useState<KPI | null>(null);
@@ -55,9 +56,9 @@ function DetalleKPIContent() {
   const [showDeleteReporteConfirm, setShowDeleteReporteConfirm] = useState(false);
   const [deleteReporteLoading, setDeleteReporteLoading] = useState(false);
 
-  const isAgente = hasRole('AGENTE');
-  const isAdmin = hasRole('ADMIN');
-  const puedeCrearReportes = isAdmin || isAgente;
+  const isAgente = getModuleRole('REPORTES') === 'AGENTE';
+  const isAdmin = getModuleRole('REPORTES') === 'ADMIN';
+  const puedeCrearReportes = canAccessModule('REPORTES', 'AGENTE');
 
   // Cargar datos del KPI
   const loadData = useCallback(async () => {
@@ -475,24 +476,28 @@ function DetalleKPIContent() {
         </div>
       </div>
 
-      {/* Modal de información completa */}
-      {showInfoModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                <FiInfo size={24} />
-                Información Completa del Indicador
-              </h2>
-              <button
-                onClick={() => setShowInfoModal(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <FiX size={24} />
-              </button>
-            </div>
-
-            <div className="space-y-6">
+      <Modal
+        open={showInfoModal}
+        onClose={() => setShowInfoModal(false)}
+        title={
+          <>
+            <FiInfo size={24} />
+            Información Completa del Indicador
+          </>
+        }
+        size="xl"
+        footer={
+          <div className="flex justify-end w-full">
+            <button
+              onClick={() => setShowInfoModal(false)}
+              className="px-6 py-2 app-btn-primary"
+            >
+              Cerrar
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-6">
               {/* Información básica */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-5 rounded-lg border border-blue-200">
@@ -606,37 +611,20 @@ function DetalleKPIContent() {
                   </div>
                 )}
               </div>
-            </div>
-
-            <div className="mt-6 flex justify-end">
-              <button
-                onClick={() => setShowInfoModal(false)}
-                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
 
-      {/* Modal para previsualizar/editar/eliminar reporte */}
-      {showReporteModal && selectedReporte && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-                {isEditing ? <FiEdit2 size={24} /> : <FiEye size={24} />}
-                {isEditing ? 'Editar Reporte' : 'Detalle del Reporte'}
-              </h2>
-              <button
-                onClick={handleCloseReporteModal}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <FiX size={24} />
-              </button>
-            </div>
-
+      <Modal
+        open={!!(showReporteModal && selectedReporte)}
+        onClose={handleCloseReporteModal}
+        title={
+          <>
+            {isEditing ? <FiEdit2 size={24} /> : <FiEye size={24} />}
+            {isEditing ? 'Editar Reporte' : 'Detalle del Reporte'}
+          </>
+        }
+        size="sm"
+      >
             {error && (
               <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                 {error}
@@ -720,7 +708,7 @@ function DetalleKPIContent() {
                   </button>
                 </div>
               </form>
-            ) : (
+            ) : selectedReporte ? (
               <div className="space-y-4">
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <div className="grid grid-cols-2 gap-4 text-sm">
@@ -770,29 +758,40 @@ function DetalleKPIContent() {
                   </div>
                 )}
               </div>
-            )}
+            ) : null}
+      </Modal>
+
+      <Modal
+        open={!!(showModal && puedeCrearReportes)}
+        onClose={handleCloseModal}
+        title={
+          <>
+            <FiPlus size={24} />
+            Reportar Avance
+          </>
+        }
+        size="sm"
+        footer={
+          <div className="flex gap-3 w-full">
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form="form-crear-reporte-detalle"
+              className="flex-1 px-4 py-2 app-btn-primary flex items-center justify-center gap-2"
+            >
+              <FiSave size={18} />
+              Guardar
+            </button>
           </div>
-        </div>
-      )}
-
-      {/* Modal para crear reporte */}
-      {showModal && puedeCrearReportes && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                <FiPlus size={24} />
-                Reportar Avance
-              </h2>
-              <button
-                onClick={handleCloseModal}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <FiX size={24} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
+        }
+      >
+            <form id="form-crear-reporte-detalle" onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   KPI
@@ -861,27 +860,8 @@ function DetalleKPIContent() {
                   {error}
                 </div>
               )}
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-                >
-                  <FiSave size={18} />
-                  Guardar
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       <ConfirmDialog
         open={showDeleteReporteConfirm}
@@ -900,7 +880,7 @@ function DetalleKPIContent() {
 
 export default function DetalleKPIPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
+    <ProtectedRoute moduleCode="REPORTES" requiredRole="CONSULTA">
       <DetalleKPIContent />
     </ProtectedRoute>
   );

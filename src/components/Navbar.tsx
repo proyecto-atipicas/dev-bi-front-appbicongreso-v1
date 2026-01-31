@@ -13,6 +13,7 @@ import {
   FiX,
   FiBarChart2,
   FiUsers,
+  FiShield,
   FiLayers,
   FiFileText,
   FiList,
@@ -22,9 +23,9 @@ import {
 } from 'react-icons/fi';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
-type NavLinkItem = { href: string; label: string; icon: IconType };
-type NavGroup = { id: string; label: string; icon: IconType; roles: string[]; children: NavLinkItem[] };
-type NavSingle = { id: string; href: string; label: string; icon: IconType; roles: string[] };
+type NavLinkItem = { href: string; label: string; icon: IconType; moduleCode: string };
+type NavGroup = { id: string; label: string; icon: IconType; moduleCodes: string[]; children: NavLinkItem[] };
+type NavSingle = { id: string; href: string; label: string; icon: IconType; moduleCode: string };
 type NavItem = NavGroup | NavSingle;
 
 function isGroup(item: NavItem): item is NavGroup {
@@ -32,7 +33,7 @@ function isGroup(item: NavItem): item is NavGroup {
 }
 
 export default function Navbar() {
-  const { user, logout, isAuthenticated, hasRole } = useAuth();
+  const { user, logout, isAuthenticated, canAccessModule } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [showMenu, setShowMenu] = useState(false);
@@ -77,43 +78,42 @@ export default function Navbar() {
     return null;
   }
 
-  // Estructura de navegación agrupada para evitar desbordamiento y mejorar UX
+  // Estructura de navegación por módulo: cada ítem requiere acceso CONSULTA al módulo
   const navStructure: NavItem[] = [
-    // Solo ADMIN: Administración (Usuarios, Componentes, Cortes, KPIs)
-    ...(hasRole('ADMIN')
-      ? [{
-          id: 'admin',
-          label: 'Administración',
-          icon: FiSettings,
-          roles: ['ADMIN'],
-          children: [
-            { href: '/usuarios', label: 'Usuarios', icon: FiUsers },
-            { href: '/componentes', label: 'Componentes', icon: FiLayers },
-            { href: '/cortes-contractuales', label: 'Cortes contractuales', icon: FiFileText },
-            { href: '/kpis', label: 'KPIs', icon: FiBarChart2 },
-          ],
-        } as NavGroup]
-      : []),
-    // Todos: Reportes (enlace directo)
-    { id: 'reportes', href: '/reportes', label: 'Reportes', icon: FiBarChart2, roles: ['ADMIN', 'AGENTE', 'CONSULTA'] },
-    // Todos: Cronograma (Actividades + Seguimiento)
+    // Administración: visible si tiene acceso a alguno de estos módulos
+    {
+      id: 'admin',
+      label: 'Administración',
+      icon: FiSettings,
+      moduleCodes: ['USUARIOS', 'ROLES', 'COMPONENTES', 'CORTES_CONTRACTUALES', 'KPIS'],
+      children: [
+        { href: '/usuarios', label: 'Usuarios', icon: FiUsers, moduleCode: 'USUARIOS' },
+        { href: '/roles', label: 'Roles', icon: FiShield, moduleCode: 'ROLES' },
+        { href: '/componentes', label: 'Componentes', icon: FiLayers, moduleCode: 'COMPONENTES' },
+        { href: '/cortes-contractuales', label: 'Cortes contractuales', icon: FiFileText, moduleCode: 'CORTES_CONTRACTUALES' },
+        { href: '/kpis', label: 'KPIs', icon: FiBarChart2, moduleCode: 'KPIS' },
+      ],
+    },
+    { id: 'reportes', href: '/reportes', label: 'Reportes', icon: FiBarChart2, moduleCode: 'REPORTES' },
     {
       id: 'cronograma',
       label: 'Cronograma',
       icon: FiList,
-      roles: ['ADMIN', 'AGENTE', 'CONSULTA'],
+      moduleCodes: ['CRONOGRAMA'],
       children: [
-        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList },
-        { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp },
+        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA' },
+        { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA' },
       ],
-    } as NavGroup,
-    // Todos: Medios
-    { id: 'medios', href: '/registros-medios', label: 'Medios', icon: FiRadio, roles: ['ADMIN', 'AGENTE', 'CONSULTA'] },
+    },
+    { id: 'medios', href: '/registros-medios', label: 'Medios', icon: FiRadio, moduleCode: 'REGISTROS_MEDIOS' },
   ];
 
-  const visibleNavItems = navStructure.filter((item) =>
-    item.roles.some((r) => hasRole(r as 'ADMIN' | 'AGENTE' | 'CONSULTA'))
-  );
+  const visibleNavItems = navStructure.filter((item) => {
+    if (isGroup(item)) {
+      return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
+    }
+    return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
+  });
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/50 shadow-sm">
@@ -161,7 +161,7 @@ export default function Navbar() {
                     </button>
                     {open && (
                       <div className="absolute left-0 top-full mt-1 py-2 min-w-[200px] bg-white rounded-xl shadow-lg border border-gray-100 z-50 animate-fade-in">
-                        {item.children.map((child) => {
+                        {item.children.filter((child) => canAccessModule(child.moduleCode, 'CONSULTA')).map((child) => {
                           const ChildIcon = child.icon;
                           const childActive = isActive(child.href);
                           return (
@@ -309,7 +309,7 @@ export default function Navbar() {
                       </button>
                       {open && (
                         <div className="pl-4 pr-2 pb-2 flex flex-col gap-1">
-                          {item.children.map((child) => {
+                          {item.children.filter((child) => canAccessModule(child.moduleCode, 'CONSULTA')).map((child) => {
                             const ChildIcon = child.icon;
                             const childActive = isActive(child.href);
                             return (

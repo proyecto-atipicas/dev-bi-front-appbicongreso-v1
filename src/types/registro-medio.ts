@@ -23,6 +23,8 @@ export interface RegistroMedio {
   nombreDepartamento?: string;
   /** Nombre del municipio (para mostrar; viene del backend cuando guardamos código) */
   nombreMunicipio?: string;
+  /** ID del usuario que reporta (director regional). El nombre viene en directorRegional. */
+  usuarioReportaId?: number | null;
 }
 
 export interface CreateRegistroMedioRequest {
@@ -35,7 +37,8 @@ export interface CreateRegistroMedioRequest {
   medio?: string;
   titular?: string;
   evidencia?: string;
-  directorRegional?: string;
+  /** ID del usuario que reporta (director regional). Se guarda la relación con users. */
+  usuarioReportaId?: number | null;
 }
 
 export interface UpdateRegistroMedioRequest {
@@ -48,5 +51,5 @@ export interface UpdateRegistroMedioRequest {
   medio?: string;
   titular?: string;
   evidencia?: string;
-  directorRegional?: string;
+  usuarioReportaId?: number | null;
 }

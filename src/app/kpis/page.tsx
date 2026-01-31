@@ -9,6 +9,7 @@ import { Component, ComponentType } from '@/types/component';
 import { FiEdit, FiX, FiSave, FiBarChart2, FiSearch } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 
@@ -16,13 +17,13 @@ const ITEMS_PER_PAGE = 10;
 
 function KPIsPageContent() {
   const [kpis, setKpis] = useState<KPI[]>([]);
-  const [totalItems, setTotalItems] = useState(0);
   const [components, setComponents] = useState<Component[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingKPI, setEditingKPI] = useState<KPI | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterComponente, setFilterComponente] = useState<string>('');
+  const [filterEstado, setFilterEstado] = useState<string>('');
   const [currentPage, setCurrentPage] = useState(1);
   const [formData, setFormData] = useState<CreateKPIRequest>({
     componenteId: 0,
@@ -40,6 +41,7 @@ function KPIsPageContent() {
     herramienta: '',
     riesgoControl: '',
     accionMitigacion: '',
+    inicioMedicion: '',
     activo: true,
   });
   const [error, setError] = useState('');
@@ -47,13 +49,12 @@ function KPIsPageContent() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadData = useCallback(async (page: number = 1) => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-      const result = await kpisService.getPage(page, ITEMS_PER_PAGE);
-      setKpis(result.data);
-      setTotalItems(result.total);
+      const data = await kpisService.getAll();
+      setKpis(Array.isArray(data) ? data : []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al cargar los KPIs');
       setKpis([]);
@@ -63,8 +64,8 @@ function KPIsPageContent() {
   }, []);
 
   useEffect(() => {
-    loadData(currentPage);
-  }, [currentPage, loadData]);
+    loadData();
+  }, [loadData]);
 
   const loadComponents = useCallback(async () => {
     try {
@@ -111,6 +112,7 @@ function KPIsPageContent() {
         herramienta: kpi.herramienta || '',
         riesgoControl: kpi.riesgoControl || '',
         accionMitigacion: kpi.accionMitigacion || '',
+        inicioMedicion: kpi.inicioMedicion || '',
         activo: kpi.activo,
       });
     } else {
@@ -131,6 +133,7 @@ function KPIsPageContent() {
         herramienta: '',
         riesgoControl: '',
         accionMitigacion: '',
+        inicioMedicion: '',
         activo: true,
       });
     }
@@ -150,13 +153,15 @@ function KPIsPageContent() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    const payload = { ...formData };
+    if (!payload.inicioMedicion) delete (payload as Record<string, unknown>).inicioMedicion;
 
     try {
       if (editingKPI) {
-        await kpisService.update(editingKPI.id, formData);
+        await kpisService.update(editingKPI.id, payload);
         setSuccess('KPI actualizado exitosamente');
       } else {
-        await kpisService.create(formData);
+        await kpisService.create(payload);
         setSuccess('KPI creado exitosamente');
       }
       handleCloseModal();
@@ -180,13 +185,13 @@ function KPIsPageContent() {
       await kpisService.delete(deleteConfirmId);
       setSuccess('KPI eliminado exitosamente');
       setDeleteConfirmId(null);
-      loadData(currentPage);
+      loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al eliminar el KPI');
     } finally {
       setDeleteLoading(false);
     }
-  }, [deleteConfirmId, loadData, currentPage]);
+  }, [deleteConfirmId, loadData]);
 
   const handleToggleActive = async (id: number) => {
     try {
@@ -197,20 +202,34 @@ function KPIsPageContent() {
     }
   };
 
-  // Filtrar KPIs
-  const filteredKPIs = kpis.filter((kpi) => {
-    const matchesSearch = kpi.kpiNombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      kpi.componenteNombre.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesComponente = !filterComponente || kpi.componenteNombre === filterComponente;
-    return matchesSearch && matchesComponente;
-  });
+  // Filtrar KPIs sobre la lista completa (búsqueda, componente y estado)
+  const filteredKPIs = useMemo(() => {
+    const term = (searchTerm || '').trim().toLowerCase();
+    return kpis.filter((kpi) => {
+      const matchesSearch = !term ||
+        (kpi.kpiNombre || '').toLowerCase().includes(term) ||
+        (kpi.componenteNombre || '').toLowerCase().includes(term);
+      const matchesComponente = !filterComponente || (kpi.componenteNombre || '') === filterComponente;
+      const matchesEstado =
+        !filterEstado ||
+        (filterEstado === 'activo' && kpi.activo) ||
+        (filterEstado === 'inactivo' && !kpi.activo);
+      return matchesSearch && matchesComponente && matchesEstado;
+    });
+  }, [kpis, searchTerm, filterComponente, filterEstado]);
 
-  // Calcular paginación
+  // Paginación sobre los resultados filtrados
+  const totalFiltered = filteredKPIs.length;
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalFiltered / ITEMS_PER_PAGE)), [totalFiltered]);
+  const paginatedKPIs = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredKPIs.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredKPIs, currentPage]);
+
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterComponente]);
+  }, [searchTerm, filterComponente, filterEstado]);
 
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
 
   if (loading) {
@@ -240,7 +259,7 @@ function KPIsPageContent() {
           </div>
 
           {/* Filtros */}
-          <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="relative">
               <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
               <input
@@ -262,6 +281,15 @@ function KPIsPageContent() {
                   {comp.nombre}
                 </option>
               ))}
+            </select>
+            <select
+              value={filterEstado}
+              onChange={(e) => setFilterEstado(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="">Todos los estados</option>
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
             </select>
           </div>
 
@@ -291,7 +319,7 @@ function KPIsPageContent() {
                 </tr>
               </thead>
               <tbody>
-                {filteredKPIs.map((kpi) => (
+                {paginatedKPIs.map((kpi) => (
                   <tr key={kpi.id} className="hover:bg-gray-50">
                     <td className="border border-gray-300 px-4 py-3 font-medium">
                       {kpi.componenteNombre}
@@ -335,12 +363,12 @@ function KPIsPageContent() {
                 ))}
               </tbody>
             </table>
-            {totalItems > 0 && (
+            {totalFiltered > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
-                totalItems={totalItems}
+                totalItems={totalFiltered}
                 itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
@@ -348,7 +376,7 @@ function KPIsPageContent() {
 
           {/* Vista móvil - Cards */}
           <div className="lg:hidden space-y-4">
-            {filteredKPIs.map((kpi) => (
+            {paginatedKPIs.map((kpi) => (
               <div
                 key={kpi.id}
                 className="bg-gray-50 rounded-lg p-4 border border-gray-200"
@@ -384,12 +412,12 @@ function KPIsPageContent() {
                 </div>
               </div>
             ))}
-            {totalItems > 0 && (
+            {totalFiltered > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
-                totalItems={totalItems}
+                totalItems={totalFiltered}
                 itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
@@ -403,35 +431,55 @@ function KPIsPageContent() {
         </div>
       </div>
 
-      {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                {editingKPI ? (
-                  <>
-                    <FiEdit size={24} />
-                    Editar KPI
-                  </>
-                ) : (
-                  <>
-                    <FiBarChart2 size={24} />
-                    Nuevo KPI
-                  </>
-                )}
-              </h2>
-              <button
-                onClick={handleCloseModal}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-                title="Cerrar"
-              >
-                <FiX size={24} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Modal
+        open={showModal}
+        onClose={handleCloseModal}
+        title={
+          editingKPI ? (
+            <>
+              <FiEdit size={24} />
+              Editar KPI
+            </>
+          ) : (
+            <>
+              <FiBarChart2 size={24} />
+              Nuevo KPI
+            </>
+          )
+        }
+        size="xl"
+        footer={
+          <div className="flex gap-4 w-full">
+            <button
+              type="submit"
+              form="form-kpi"
+              className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+            >
+              {editingKPI ? (
+                <>
+                  <FiSave size={18} />
+                  Actualizar
+                </>
+              ) : (
+                <>
+                  <FiBarChart2 size={18} />
+                  Crear
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+            >
+              <FiX size={18} />
+              Cancelar
+            </button>
+          </div>
+        }
+      >
+        <form id="form-kpi" onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">
                     Componente *
@@ -486,6 +534,20 @@ function KPIsPageContent() {
                   required
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   placeholder="Ej: KPI. Disponibilidad del Módulo"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">
+                  Inicio medición
+                </label>
+                <input
+                  type="date"
+                  value={formData.inicioMedicion || ''}
+                  onChange={(e) =>
+                    setFormData({ ...formData, inicioMedicion: e.target.value || undefined })
+                  }
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
 
@@ -705,36 +767,8 @@ function KPIsPageContent() {
                 </label>
               </div>
 
-              <div className="flex gap-4 pt-4">
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors"
-                >
-                  {editingKPI ? (
-                    <>
-                      <FiSave size={18} />
-                      Actualizar
-                    </>
-                  ) : (
-                    <>
-                      <FiBarChart2 size={18} />
-                      Crear
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 transition-colors"
-                >
-                  <FiX size={18} />
-                  Cancelar
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       <ConfirmDialog
         open={deleteConfirmId != null}
@@ -753,7 +787,7 @@ function KPIsPageContent() {
 
 export default function KPIsPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN']}>
+    <ProtectedRoute moduleCode="KPIS" requiredRole="CONSULTA">
       <KPIsPageContent />
     </ProtectedRoute>
   );

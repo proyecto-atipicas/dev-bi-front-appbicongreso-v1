@@ -6,14 +6,17 @@ import { useAuth } from '@/contexts/AuthContext';
 import { actividadesCronogramaService } from '@/services/actividades-cronograma.service';
 import { componentsService } from '@/services/components.service';
 import { cortesContractualesService } from '@/services/cortes-contractuales.service';
+import { usersService } from '@/services/users.service';
 import { reportesAvanceService } from '@/services/reportes-avance.service';
 import { ActividadCronograma, CreateActividadCronogramaRequest } from '@/types/actividad-cronograma';
 import { CreateReporteAvanceRequest } from '@/types/reporte-avance';
 import { Component } from '@/types/component';
 import { CorteContractual } from '@/types/corte-contractual';
+import { User } from '@/types/auth';
 import { formatFechaDiaMesAnio } from '@/utils/format';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 import { FiFolderPlus, FiSave, FiX, FiFileText, FiEdit2 } from 'react-icons/fi';
@@ -38,15 +41,19 @@ type FormDataActividad = Omit<CreateActividadCronogramaRequest, 'corteContractua
 };
 
 function ActividadesContent() {
-  const { hasRole } = useAuth();
+  const { canAccessModule } = useAuth();
   const [actividades, setActividades] = useState<ActividadCronograma[]>([]);
   const [components, setComponents] = useState<Component[]>([]);
   const [cortesContractuales, setCortesContractuales] = useState<CorteContractual[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [componenteIdFilter, setComponenteIdFilter] = useState<number | ''>('');
+  const [corteContractualIdFilter, setCorteContractualIdFilter] = useState<number | ''>('');
+  const [estadoPlazoFilter, setEstadoPlazoFilter] = useState<string>('');
+  const [estadoEjecucionFilter, setEstadoEjecucionFilter] = useState<string>('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<FormDataActividad>({
     componenteId: 0,
@@ -55,6 +62,7 @@ function ActividadesContent() {
     fechaFin: new Date().toISOString().split('T')[0],
     tipoEleccion: '',
     corteContractualId: '',
+    usuarioId: 0,
     estadoActividadPlazo: '',
     estadoActividadEjecucion: '',
   });
@@ -75,20 +83,22 @@ function ActividadesContent() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const puedeCrear = hasRole('ADMIN') || hasRole('AGENTE');
+  const puedeCrear = canAccessModule('CRONOGRAMA', 'AGENTE');
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-      const [actData, compData, cortesData] = await Promise.all([
+      const [actData, compData, cortesData, usersData] = await Promise.all([
         actividadesCronogramaService.getAll(),
         componentsService.getAll(),
         cortesContractualesService.getAll().catch(() => []),
+        usersService.getAll().catch(() => []),
       ]);
       setActividades(Array.isArray(actData) ? actData : []);
       setComponents(Array.isArray(compData) ? compData.filter((c) => c.activo) : []);
       setCortesContractuales(Array.isArray(cortesData) ? cortesData.filter((c) => c.activo) : []);
+      setUsers(Array.isArray(usersData) ? usersData.filter((u) => u.activo) : []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al cargar datos');
       setActividades([]);
@@ -106,8 +116,8 @@ function ActividadesContent() {
     setError('');
     setSuccess('');
     if (!formData.componenteId || !formData.actividad.trim() || !formData.fechaInicio || !formData.fechaFin ||
-        !formData.tipoEleccion?.trim() || !formData.estadoActividadPlazo?.trim() || !formData.estadoActividadEjecucion?.trim()) {
-      setError('Complete todos los campos requeridos.');
+        !formData.tipoEleccion?.trim() || !formData.usuarioId || !formData.estadoActividadPlazo?.trim() || !formData.estadoActividadEjecucion?.trim()) {
+      setError('Complete todos los campos requeridos, incluido el responsable.');
       return;
     }
     if (new Date(formData.fechaInicio) > new Date(formData.fechaFin)) {
@@ -129,6 +139,7 @@ function ActividadesContent() {
         fechaFin: new Date().toISOString().split('T')[0],
         tipoEleccion: '',
         corteContractualId: '',
+        usuarioId: 0,
         estadoActividadPlazo: '',
         estadoActividadEjecucion: '',
       });
@@ -175,11 +186,15 @@ function ActividadesContent() {
     }
   };
 
-  const handleOpenReporteModal = (a: ActividadCronograma) => {
+  const handleOpenReporteModal = async (a: ActividadCronograma) => {
     setActividadReporte(a);
-    setReporteFormData({
+    setShowReporteModal(true);
+    setError('');
+    setSuccess('');
+    const hoy = new Date().toISOString().split('T')[0];
+    const defaults = {
       actividadCronogramaId: a.id,
-      fechaRegistro: new Date().toISOString().split('T')[0],
+      fechaRegistro: hoy,
       fechaInicioReal: '',
       fechaEjecucionReal: '',
       evidenciaRecibida: false,
@@ -187,10 +202,29 @@ function ActividadesContent() {
       fechaRecepcionEvidencia: '',
       fechaEvidenciaFinalizada: '',
       tramitadaPor: '',
-    });
-    setShowReporteModal(true);
-    setError('');
-    setSuccess('');
+    };
+    try {
+      const reportes = await reportesAvanceService.getByActividadId(a.id);
+      const ultimo = reportes[0] ?? null;
+      if (ultimo) {
+        const toDate = (v: string | null | undefined) =>
+          (v && String(v).trim()) ? String(v).slice(0, 10) : '';
+        setReporteFormData({
+          ...defaults,
+          fechaInicioReal: toDate(ultimo.fechaInicioReal),
+          fechaEjecucionReal: toDate(ultimo.fechaEjecucionReal),
+          evidenciaRecibida: ultimo.evidenciaRecibida ?? false,
+          evidenciaUrl: ultimo.evidenciaUrl ?? '',
+          fechaRecepcionEvidencia: toDate(ultimo.fechaRecepcionEvidencia),
+          fechaEvidenciaFinalizada: toDate(ultimo.fechaEvidenciaFinalizada),
+          tramitadaPor: ultimo.tramitadaPor ?? '',
+        });
+      } else {
+        setReporteFormData(defaults);
+      }
+    } catch {
+      setReporteFormData(defaults);
+    }
   };
 
   const handleCloseReporteModal = () => {
@@ -227,9 +261,14 @@ function ActividadesContent() {
   };
 
   const actividadesFiltradas = useMemo(() => {
-    if (componenteIdFilter === '') return actividades;
-    return actividades.filter((a) => a.componenteId === componenteIdFilter);
-  }, [actividades, componenteIdFilter]);
+    return actividades.filter((a) => {
+      const matchComponente = componenteIdFilter === '' || a.componenteId === componenteIdFilter;
+      const matchCorte = corteContractualIdFilter === '' || (a.corteContractualId != null && a.corteContractualId === corteContractualIdFilter);
+      const matchPlazo = estadoPlazoFilter === '' || (a.estadoActividadPlazo === estadoPlazoFilter);
+      const matchEjecucion = estadoEjecucionFilter === '' || (a.estadoActividadEjecucion === estadoEjecucionFilter);
+      return matchComponente && matchCorte && matchPlazo && matchEjecucion;
+    });
+  }, [actividades, componenteIdFilter, corteContractualIdFilter, estadoPlazoFilter, estadoEjecucionFilter]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -241,7 +280,7 @@ function ActividadesContent() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [actividadesFiltradas.length]);
+  }, [componenteIdFilter, corteContractualIdFilter, estadoPlazoFilter, estadoEjecucionFilter, actividadesFiltradas.length]);
 
   if (loading) {
     return (
@@ -283,18 +322,59 @@ function ActividadesContent() {
           )}
 
           {actividades.length > 0 && (
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Filtrar por componente</label>
-              <select
-                value={componenteIdFilter}
-                onChange={(e) => setComponenteIdFilter(e.target.value === '' ? '' : Number(e.target.value))}
-                className="w-full sm:w-64 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">Todos los componentes</option>
-                {components.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nombre}</option>
-                ))}
-              </select>
+            <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Filtrar por componente</label>
+                <select
+                  value={componenteIdFilter}
+                  onChange={(e) => setComponenteIdFilter(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Todos los componentes</option>
+                  {components.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Filtrar por corte contractual</label>
+                <select
+                  value={corteContractualIdFilter}
+                  onChange={(e) => setCorteContractualIdFilter(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Todos los cortes</option>
+                  {cortesContractuales.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Estado plazo</label>
+                <select
+                  value={estadoPlazoFilter}
+                  onChange={(e) => setEstadoPlazoFilter(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Todos</option>
+                  {OPCIONES_ESTADO_PLAZO.map((op) => (
+                    <option key={op} value={op}>{op}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Estado ejecución</label>
+                <select
+                  value={estadoEjecucionFilter}
+                  onChange={(e) => setEstadoEjecucionFilter(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Todos</option>
+                  {OPCIONES_ESTADO_EJECUCION.map((op) => (
+                    <option key={op} value={op}>{op}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
 
@@ -335,21 +415,26 @@ function ActividadesContent() {
                             <div className="app-actions-cell">
                               <ActionIconButton
                                 variant="edit"
-                                onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
+                                onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
                               />
                               <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />
                             </div>
                           </td>
                         )}
                         <td className="border border-gray-300 px-4 py-3">
-                          <button
-                            onClick={() => handleOpenReporteModal(a)}
-                            className="inline-flex items-center justify-center gap-1 w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
-                            title="Reportar avance"
-                            aria-label="Reportar avance"
-                          >
-                            <FiFileText size={18} aria-hidden />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-gray-500 tabular-nums" title="Reportes de avance">
+                              {a.cantidadReportes != null ? a.cantidadReportes : 0} {a.cantidadReportes === 1 ? 'reporte' : 'reportes'}
+                            </span>
+                            <button
+                              onClick={() => handleOpenReporteModal(a)}
+                              className="inline-flex items-center justify-center gap-1 w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
+                              title="Reportar avance"
+                              aria-label="Reportar avance"
+                            >
+                              <FiFileText size={18} aria-hidden />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -391,9 +476,12 @@ function ActividadesContent() {
                     <div className="app-actions-cell justify-end gap-2 pt-3 border-t border-gray-200">
                       <ActionIconButton
                         variant="edit"
-                        onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
+                        onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
                       />
                       <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />
+                      <span className="text-xs text-gray-500 tabular-nums">
+                        {a.cantidadReportes != null ? a.cantidadReportes : 0} {a.cantidadReportes === 1 ? 'reporte' : 'reportes'}
+                      </span>
                       <button
                         onClick={() => handleOpenReporteModal(a)}
                         className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
@@ -419,19 +507,30 @@ function ActividadesContent() {
           </div>
 
         {/* Modal nueva actividad */}
-        {showForm && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold flex items-center gap-2">
-                  <FiFolderPlus size={24} />
-                  Nueva Actividad
-                </h2>
-                <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-gray-600 transition-colors" title="Cerrar">
-                  <FiX size={24} />
-                </button>
-              </div>
-              <form onSubmit={handleSubmit} className="space-y-4">
+        <Modal
+          open={showForm}
+          onClose={() => setShowForm(false)}
+          title={
+            <>
+              <FiFolderPlus size={24} />
+              Nueva Actividad
+            </>
+          }
+          size="sm"
+          footer={
+            <div className="flex gap-4 w-full">
+              <button type="submit" form="form-nueva-actividad" className="flex-1 app-btn-primary flex items-center justify-center gap-2">
+                <FiSave size={18} />
+                Crear
+              </button>
+              <button type="button" onClick={() => setShowForm(false)} className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2">
+                <FiX size={18} />
+                Cancelar
+              </button>
+            </div>
+          }
+        >
+          <form id="form-nueva-actividad" onSubmit={handleSubmit} className="space-y-4">
                 {components.length === 0 && (
                   <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm">
                     No hay componentes activos. Cree al menos uno en <strong>Componentes</strong> para registrar actividades.
@@ -513,6 +612,23 @@ function ActividadesContent() {
                   </select>
                 </div>
                 <div>
+                  <label className="block text-sm font-medium mb-1">Responsable *</label>
+                  <select
+                    required
+                    value={formData.usuarioId || ''}
+                    onChange={(e) => setFormData({ ...formData, usuarioId: Number(e.target.value) })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    disabled={users.length === 0}
+                  >
+                    <option value="">Seleccione</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {[u.nombres, u.apellidos].filter(Boolean).join(' ').trim() || u.email || `Usuario ${u.id}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="block text-sm font-medium mb-1">Estado actividad (plazo) *</label>
                   <select
                     required
@@ -540,27 +656,8 @@ function ActividadesContent() {
                     ))}
                   </select>
                 </div>
-                <div className="flex gap-4 pt-4">
-                  <button
-                    type="submit"
-                    className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <FiSave size={18} />
-                    Crear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowForm(false)}
-                    className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <FiX size={18} />
-                    Cancelar
-                  </button>
-                </div>
               </form>
-            </div>
-          </div>
-        )}
+        </Modal>
 
         {/* Modal editar actividad */}
         {editingId != null && actividadesFiltradas.some((a) => a.id === editingId) && (
@@ -635,6 +732,22 @@ function ActividadesContent() {
                   </select>
                 </div>
                 <div>
+                  <label className="block text-sm font-medium mb-1">Responsable</label>
+                  <select
+                    value={editForm.usuarioId ?? ''}
+                    onChange={(e) => setEditForm({ ...editForm, usuarioId: Number(e.target.value) })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    disabled={users.length === 0}
+                  >
+                    <option value="">Seleccione</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {[u.nombres, u.apellidos].filter(Boolean).join(' ').trim() || u.email || `Usuario ${u.id}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="block text-sm font-medium mb-1">Estado plazo</label>
                   <select value={editForm.estadoActividadPlazo ?? ''} onChange={(e) => setEditForm({ ...editForm, estadoActividadPlazo: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="">Seleccione</option>
@@ -652,43 +765,47 @@ function ActividadesContent() {
                     ))}
                   </select>
                 </div>
-                <div className="flex gap-4 pt-4">
-                  <button
-                    onClick={() => editingId && handleUpdate(editingId)}
-                    className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <FiSave size={18} />
-                    Actualizar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setEditingId(null); setEditForm({}); }}
-                    className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <FiX size={18} />
-                    Cancelar
-                  </button>
-                </div>
               </div>
             </div>
           </div>
         )}
 
         {/* Modal Reportar avance */}
-        {showReporteModal && actividadReporte && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold flex items-center gap-2">
-                  <FiFileText size={24} />
-                  Reportar avance
-                </h2>
-                <button onClick={handleCloseReporteModal} className="text-gray-400 hover:text-gray-600" title="Cerrar">
-                  <FiX size={24} />
-                </button>
-              </div>
+        <Modal
+          open={!!(showReporteModal && actividadReporte)}
+          onClose={handleCloseReporteModal}
+          title={
+            <>
+              <FiFileText size={24} />
+              Reportar avance
+            </>
+          }
+          size="lg"
+          footer={
+            <div className="flex gap-4 w-full">
+              <button
+                type="submit"
+                form="form-reporte-avance"
+                className="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 flex items-center justify-center gap-2"
+              >
+                <FiSave size={18} />
+                Guardar reporte
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseReporteModal}
+                className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+              >
+                <FiX size={18} />
+                Cancelar
+              </button>
+            </div>
+          }
+        >
+          {actividadReporte && (
+            <>
               <p className="text-sm text-gray-600 mb-4 line-clamp-2">Actividad: {actividadReporte.actividad}</p>
-              <form onSubmit={handleSubmitReporte} className="space-y-4">
+              <form id="form-reporte-avance" onSubmit={handleSubmitReporte} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Fecha de registro *</label>
                   <input
@@ -776,27 +893,10 @@ function ActividadesContent() {
                     placeholder="Nombre de quien tramita"
                   />
                 </div>
-                <div className="flex gap-4 pt-4">
-                  <button
-                    type="submit"
-                    className="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 flex items-center justify-center gap-2"
-                  >
-                    <FiSave size={18} />
-                    Guardar reporte
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCloseReporteModal}
-                    className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
-                  >
-                    <FiX size={18} />
-                    Cancelar
-                  </button>
-                </div>
               </form>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </Modal>
         </div>
       </div>
 
@@ -817,7 +917,7 @@ function ActividadesContent() {
 
 export default function ActividadesPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
+    <ProtectedRoute moduleCode="CRONOGRAMA" requiredRole="CONSULTA">
       <ActividadesContent />
     </ProtectedRoute>
   );

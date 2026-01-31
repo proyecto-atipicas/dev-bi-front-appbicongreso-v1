@@ -1,3 +1,9 @@
+/** Rol por módulo (SUPER_USUARIO solo a nivel global, no por módulo). */
+export type ModuleRoleType = 'ADMIN' | 'AGENTE' | 'CONSULTA';
+
+/** Mapa código de módulo -> rol del usuario en ese módulo. */
+export type ModuleRolesMap = Record<string, ModuleRoleType>;
+
 export interface User {
   id: number;
   username: string;
@@ -9,16 +15,20 @@ export interface User {
   role: {
     id: number;
     nombre: string;
-    tipo: 'ADMIN' | 'AGENTE' | 'CONSULTA';
+    tipo: 'SUPER_USUARIO' | 'ADMIN' | 'AGENTE' | 'CONSULTA';
   };
-  createdAt: string;
-  updatedAt: string;
+  /** true si el usuario es SUPER_USUARIO (acceso a todos los módulos). */
+  isSuperUser?: boolean;
+  /** Roles por módulo (solo para no super usuarios). */
+  moduleRoles?: ModuleRolesMap;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Role {
   id: number;
   nombre: string;
-  tipo: 'ADMIN' | 'AGENTE' | 'CONSULTA';
+  tipo: 'SUPER_USUARIO' | 'ADMIN' | 'AGENTE' | 'CONSULTA';
   descripcion: string;
   activo: boolean;
 }
@@ -43,8 +53,10 @@ export interface AuthResponse {
     role: {
       id: number;
       nombre: string;
-      tipo: 'ADMIN' | 'AGENTE' | 'CONSULTA';
+      tipo: 'SUPER_USUARIO' | 'ADMIN' | 'AGENTE' | 'CONSULTA';
     };
+    isSuperUser?: boolean;
+    moduleRoles?: ModuleRolesMap;
   };
 }
 

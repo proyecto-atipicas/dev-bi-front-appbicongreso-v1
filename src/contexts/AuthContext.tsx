@@ -2,7 +2,10 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '@/services/auth.service';
-import { User } from '@/types/auth';
+import { User, ModuleRoleType } from '@/types/auth';
+
+/** Orden de jerarquía: mayor índice = más permisos. */
+const ROLE_ORDER: ModuleRoleType[] = ['CONSULTA', 'AGENTE', 'ADMIN'];
 
 interface AuthContextType {
   user: User | null;
@@ -11,6 +14,13 @@ interface AuthContextType {
   loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
+  /** true si el usuario es SUPER_USUARIO (acceso a todos los módulos). */
+  isSuperUser: boolean;
+  /** Rol del usuario en un módulo (o undefined si no tiene acceso). Super usuario se considera con acceso total. */
+  getModuleRole: (moduleCode: string) => ModuleRoleType | undefined;
+  /** Indica si el usuario puede acceder al módulo con al menos el rol minRole. */
+  canAccessModule: (moduleCode: string, minRole: ModuleRoleType) => boolean;
+  /** @deprecated Usar canAccessModule(moduleCode, role) por módulo. Devuelve true si es super usuario o tiene ese rol en algún módulo. */
   hasRole: (role: 'ADMIN' | 'AGENTE' | 'CONSULTA') => boolean;
 }
 
@@ -45,7 +55,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (username: string, password: string) => {
     const response = await authService.login({ username, password });
     authService.setAuthData(response.access_token, response.user);
-    // Convertir el user del response al tipo User completo
     const fullUser: User = {
       id: response.user.id,
       username: response.user.username,
@@ -55,6 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       telefono: undefined,
       activo: true,
       role: response.user.role,
+      isSuperUser: response.user.isSuperUser,
+      moduleRoles: response.user.moduleRoles as User['moduleRoles'],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -64,7 +75,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginWithGoogle = async (credential: string) => {
     const response = await authService.loginWithGoogle({ credential });
     authService.setAuthData(response.access_token, response.user);
-    // Convertir el user del response al tipo User completo
     const fullUser: User = {
       id: response.user.id,
       username: response.user.username,
@@ -74,6 +84,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       telefono: undefined,
       activo: true,
       role: response.user.role,
+      isSuperUser: response.user.isSuperUser,
+      moduleRoles: response.user.moduleRoles as User['moduleRoles'],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -85,8 +97,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  const isSuperUser = !!user?.isSuperUser;
+
+  const getModuleRole = (moduleCode: string): ModuleRoleType | undefined => {
+    if (isSuperUser) return 'ADMIN'; // Super usuario tiene máximo rol en todos los módulos
+    return user?.moduleRoles?.[moduleCode] as ModuleRoleType | undefined;
+  };
+
+  const canAccessModule = (moduleCode: string, minRole: ModuleRoleType): boolean => {
+    const userRole = getModuleRole(moduleCode);
+    if (!userRole) return false;
+    const minIndex = ROLE_ORDER.indexOf(minRole);
+    const userIndex = ROLE_ORDER.indexOf(userRole);
+    return userIndex >= minIndex;
+  };
+
   const hasRole = (role: 'ADMIN' | 'AGENTE' | 'CONSULTA'): boolean => {
-    return user?.role.tipo === role;
+    if (user?.isSuperUser) return true;
+    return Object.values(user?.moduleRoles ?? {}).includes(role);
   };
 
   return (
@@ -98,6 +126,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithGoogle,
         logout,
         isAuthenticated: !!user,
+        isSuperUser,
+        getModuleRole,
+        canAccessModule,
         hasRole,
       }}
     >

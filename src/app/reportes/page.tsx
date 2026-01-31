@@ -13,6 +13,7 @@ import { ReporteKPI, CreateReporteKPIRequest, EstadisticasKPI } from '@/types/re
 import { formatFechaDiaMesAnio } from '@/utils/format';
 import { FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiMenu, FiXCircle, FiEye } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
+import Modal from '@/components/Modal';
 import DetailButton from '@/components/DetailButton';
 import {
   LineChart,
@@ -56,7 +57,7 @@ const DEFAULT_STATS: StatsDefaults = {
 
 function ReportesPageContent() {
   const router = useRouter();
-  const { user, hasRole, loading: authLoading } = useAuth();
+  const { user, canAccessModule, getModuleRole, loading: authLoading } = useAuth();
   
   // Estados
   const [kpis, setKpis] = useState<KPI[]>([]);
@@ -80,12 +81,12 @@ function ReportesPageContent() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Permisos memoizados
-  const isConsulta = hasRole('CONSULTA');
-  const isAgente = hasRole('AGENTE');
-  const isAdmin = hasRole('ADMIN');
-  const puedeCrearReportes = isAdmin || isAgente;
-  const puedeVerDashboard = isAdmin || isAgente || isConsulta; // AGENTE ve toda la info del módulo (dashboard + gráficos)
+  // Permisos por módulo REPORTES
+  const isConsulta = canAccessModule('REPORTES', 'CONSULTA');
+  const isAgente = getModuleRole('REPORTES') === 'AGENTE';
+  const isAdmin = getModuleRole('REPORTES') === 'ADMIN';
+  const puedeCrearReportes = canAccessModule('REPORTES', 'AGENTE');
+  const puedeVerDashboard = canAccessModule('REPORTES', 'CONSULTA');
 
   // Cargar estadísticas en chunks
   const loadEstadisticasEnChunks = useCallback((kpiIds: number[], delay: number = 0) => {
@@ -830,24 +831,31 @@ function ReportesPageContent() {
         </div>
       </div>
 
-      {/* Modal para crear reporte */}
-      {showModal && selectedKpi && puedeCrearReportes && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-md">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                <FiBarChart2 size={24} />
-                Reportar Avance
-              </h2>
-              <button
-                onClick={handleCloseModal}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-                title="Cerrar"
-              >
-                <FiX size={24} />
-              </button>
-            </div>
-
+      <Modal
+        open={!!(showModal && selectedKpi && puedeCrearReportes)}
+        onClose={handleCloseModal}
+        title={
+          <>
+            <FiBarChart2 size={24} />
+            Reportar Avance
+          </>
+        }
+        size="sm"
+        footer={
+          <div className="flex gap-4 w-full">
+            <button type="submit" form="form-reporte-kpi" className="flex-1 app-btn-primary flex items-center justify-center gap-2">
+              <FiSave size={18} />
+              Guardar Reporte
+            </button>
+            <button type="button" onClick={handleCloseModal} className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2">
+              <FiX size={18} />
+              Cancelar
+            </button>
+          </div>
+        }
+      >
+        {selectedKpi && (
+          <>
             <div className="mb-4 p-3 bg-blue-50 rounded-lg">
               <p className="font-semibold text-gray-800">{selectedKpi.kpiNombre}</p>
               <p className="text-sm text-gray-600">{selectedKpi.componenteNombre}</p>
@@ -856,7 +864,7 @@ function ReportesPageContent() {
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form id="form-reporte-kpi" onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">
                   Valor *
@@ -904,34 +912,17 @@ function ReportesPageContent() {
                 />
               </div>
 
-              <div className="flex gap-4 pt-4">
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors"
-                >
-                  <FiSave size={18} />
-                  Guardar Reporte
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 transition-colors"
-                >
-                  <FiX size={18} />
-                  Cancelar
-                </button>
-              </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </main>
   );
 }
 
 export default function ReportesPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
+    <ProtectedRoute moduleCode="REPORTES" requiredRole="CONSULTA">
       <ReportesPageContent />
     </ProtectedRoute>
   );

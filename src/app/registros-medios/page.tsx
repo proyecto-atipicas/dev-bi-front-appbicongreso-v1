@@ -11,9 +11,12 @@ import {
 import { FiX, FiSave, FiRadio } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 import { useAuth } from '@/contexts/AuthContext';
+import { usersService } from '@/services/users.service';
+import { User } from '@/types/auth';
 import { diviDepartamentosService } from '@/services/divi-departamentos.service';
 import { diviMunicipiosService } from '@/services/divi-municipios.service';
 import { DiviDepartamento } from '@/types/divi-departamento';
@@ -26,11 +29,19 @@ const OPCIONES_TIPO_MEDIO = ['REGIONAL', 'COMUNITARIO'] as const;
 
 const ITEMS_PER_PAGE = 10;
 
+function nombreCompletoUsuario(u: User): string {
+  const nombre = `${u.nombres ?? ''} ${u.apellidos ?? ''}`.trim();
+  return nombre || u.email || '';
+}
+
 function RegistrosMediosPageContent() {
-  const { hasRole, user } = useAuth();
-  const nombreQuienReporta = user ? `${user.nombres ?? ''} ${user.apellidos ?? ''}`.trim() || user.email || '' : '';
+  const { canAccessModule, user, isSuperUser } = useAuth();
+  const nombreQuienReporta = user ? nombreCompletoUsuario(user) : '';
+  const puedeSeleccionarDirector = isSuperUser || canAccessModule('REGISTROS_MEDIOS', 'ADMIN');
+
   const [items, setItems] = useState<RegistroMedio[]>([]);
   const [totalItems, setTotalItems] = useState(0);
+  const [usuarios, setUsuarios] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<RegistroMedio | null>(null);
@@ -44,7 +55,7 @@ function RegistrosMediosPageContent() {
     medio: '',
     titular: '',
     evidencia: '',
-    directorRegional: '',
+    usuarioReportaId: undefined,
   });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -85,6 +96,12 @@ function RegistrosMediosPageContent() {
     diviMunicipiosService.getByDepartamento(formData.departamento).then(setMunicipios).catch(() => setMunicipios([]));
   }, [showModal, formData.departamento]);
 
+  useEffect(() => {
+    if (showModal && puedeSeleccionarDirector) {
+      usersService.getAll().then(setUsuarios).catch(() => setUsuarios([]));
+    }
+  }, [showModal, puedeSeleccionarDirector]);
+
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
   const paginatedItems = useMemo(
@@ -112,7 +129,7 @@ function RegistrosMediosPageContent() {
         medio: item.medio ?? '',
         titular: item.titular ?? '',
         evidencia: item.evidencia ?? '',
-        directorRegional: nombreQuienReporta,
+        usuarioReportaId: item.usuarioReportaId ?? user?.id ?? undefined,
       });
     } else {
       setEditingItem(null);
@@ -126,13 +143,13 @@ function RegistrosMediosPageContent() {
         medio: '',
         titular: '',
         evidencia: '',
-        directorRegional: nombreQuienReporta,
+        usuarioReportaId: user?.id ?? undefined,
       });
     }
     setShowModal(true);
     setError('');
     setSuccess('');
-  }, [departamentos, nombreQuienReporta]);
+  }, [departamentos, user?.id]);
 
   const handleCloseModal = useCallback(() => {
     setShowModal(false);
@@ -148,14 +165,30 @@ function RegistrosMediosPageContent() {
       setError('Complete los campos requeridos: Fecha, Departamento, Municipio, Nombre de medio, Tipo de medio.');
       return;
     }
+    const usuarioReportaId =
+      (formData.usuarioReportaId != null && formData.usuarioReportaId > 0)
+        ? formData.usuarioReportaId
+        : (user?.id ?? null);
+    const payload = {
+      fecha: formData.fecha,
+      departamento: formData.departamento,
+      municipio: formData.municipio,
+      nombreMedio: formData.nombreMedio,
+      tipoMedio: formData.tipoMedio,
+      citrep: formData.citrep,
+      medio: formData.medio,
+      titular: formData.titular,
+      evidencia: formData.evidencia,
+      usuarioReportaId,
+    };
     setError('');
     setSuccess('');
     try {
       if (editingItem) {
-        await registrosMediosService.update(editingItem.id, formData as UpdateRegistroMedioRequest);
+        await registrosMediosService.update(editingItem.id, payload as UpdateRegistroMedioRequest);
         setSuccess('Registro actualizado correctamente');
       } else {
-        await registrosMediosService.create(formData);
+        await registrosMediosService.create(payload as CreateRegistroMedioRequest);
         setSuccess('Registro creado correctamente');
       }
       handleCloseModal();
@@ -163,7 +196,7 @@ function RegistrosMediosPageContent() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al guardar');
     }
-  }, [editingItem, formData, handleCloseModal, loadData]);
+  }, [editingItem, formData, user?.id, handleCloseModal, loadData]);
 
   const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
   const handleDeleteCancel = useCallback(() => {
@@ -185,7 +218,7 @@ function RegistrosMediosPageContent() {
     }
   }, [deleteConfirmId, loadData, currentPage]);
 
-  const puedeEditar = hasRole('ADMIN') || hasRole('AGENTE');
+  const puedeEditar = canAccessModule('REGISTROS_MEDIOS', 'AGENTE');
 
   if (loading) {
     return (
@@ -196,7 +229,7 @@ function RegistrosMediosPageContent() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
+    <div role="main" className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
         <div className="app-page-card">
           <div className="app-page-header">
@@ -389,7 +422,27 @@ function RegistrosMediosPageContent() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Director regional (quien reporta)</label>
-                  <input type="text" readOnly value={nombreQuienReporta} className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed" />
+                  {puedeSeleccionarDirector ? (
+                    <select
+                      value={formData.usuarioReportaId ?? ''}
+                      onChange={(e) => setFormData({ ...formData, usuarioReportaId: e.target.value ? Number(e.target.value) : undefined })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                      <option value="">Seleccione usuario...</option>
+                      {usuarios.filter((u) => u.activo !== false).map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {nombreCompletoUsuario(u)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      readOnly
+                      value={nombreQuienReporta}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
+                    />
+                  )}
                 </div>
               </div>
               <div>
@@ -401,7 +454,7 @@ function RegistrosMediosPageContent() {
                 <input type="text" value={formData.evidencia ?? ''} onChange={(e) => setFormData({ ...formData, evidencia: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="URL o texto de evidencia" />
               </div>
               <div className="flex gap-4 pt-4">
-                <button type="submit" className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2">
+                <button type="submit" className="flex-1 app-btn-primary flex items-center justify-center gap-2">
                   <FiSave size={18} />
                   {editingItem ? 'Actualizar' : 'Crear'}
                 </button>
@@ -426,13 +479,13 @@ function RegistrosMediosPageContent() {
         variant="danger"
         loading={deleteLoading}
       />
-    </main>
+    </div>
   );
 }
 
 export default function RegistrosMediosPage() {
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'AGENTE', 'CONSULTA']}>
+    <ProtectedRoute moduleCode="REGISTROS_MEDIOS" requiredRole="CONSULTA">
       <RegistrosMediosPageContent />
     </ProtectedRoute>
   );
