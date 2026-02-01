@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { registrosMediosService } from '@/services/registros-medios.service';
+import { registrosPrensaService } from '@/services/registros-prensa.service';
 import {
-  RegistroMedio,
-  CreateRegistroMedioRequest,
-  UpdateRegistroMedioRequest,
-} from '@/types/registro-medio';
+  RegistroPrensa,
+  CreateRegistroPrensaRequest,
+  UpdateRegistroPrensaRequest,
+} from '@/types/registro-prensa';
 import { FiX, FiSave, FiRadio } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -34,18 +34,18 @@ function nombreCompletoUsuario(u: User): string {
   return nombre || u.email || '';
 }
 
-function RegistrosMediosPageContent() {
+function RegistrosPrensaPageContent() {
   const { canAccessModule, user, isSuperUser } = useAuth();
   const nombreQuienReporta = user ? nombreCompletoUsuario(user) : '';
   const puedeSeleccionarDirector = isSuperUser || canAccessModule('REGISTROS_MEDIOS', 'ADMIN');
 
-  const [items, setItems] = useState<RegistroMedio[]>([]);
+  const [items, setItems] = useState<RegistroPrensa[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [usuarios, setUsuarios] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [editingItem, setEditingItem] = useState<RegistroMedio | null>(null);
-  const [formData, setFormData] = useState<CreateRegistroMedioRequest>({
+  const [editingItem, setEditingItem] = useState<RegistroPrensa | null>(null);
+  const [formData, setFormData] = useState<CreateRegistroPrensaRequest>({
     fecha: today(),
     departamento: '',
     municipio: '',
@@ -69,7 +69,7 @@ function RegistrosMediosPageContent() {
     try {
       setLoading(true);
       setError('');
-      const result = await registrosMediosService.getPage(page, ITEMS_PER_PAGE);
+      const result = await registrosPrensaService.getPage(page, ITEMS_PER_PAGE);
       setItems(result.data);
       setTotalItems(result.total);
     } catch (err: unknown) {
@@ -115,7 +115,7 @@ function RegistrosMediosPageContent() {
     [departamentos],
   );
 
-  const handleOpenModal = useCallback((item?: RegistroMedio) => {
+  const handleOpenModal = useCallback((item?: RegistroPrensa) => {
     if (item) {
       setEditingItem(item);
       const depCode = departamentos.find((d) => d.codigoDepartamento === item.departamento || d.nombre === item.departamento)?.codigoDepartamento ?? item.departamento ?? '';
@@ -185,10 +185,10 @@ function RegistrosMediosPageContent() {
     setSuccess('');
     try {
       if (editingItem) {
-        await registrosMediosService.update(editingItem.id, payload as UpdateRegistroMedioRequest);
+        await registrosPrensaService.update(editingItem.id, payload as UpdateRegistroPrensaRequest);
         setSuccess('Registro actualizado correctamente');
       } else {
-        await registrosMediosService.create(payload as CreateRegistroMedioRequest);
+        await registrosPrensaService.create(payload as CreateRegistroPrensaRequest);
         setSuccess('Registro creado correctamente');
       }
       handleCloseModal();
@@ -207,7 +207,7 @@ function RegistrosMediosPageContent() {
     setDeleteLoading(true);
     setError('');
     try {
-      await registrosMediosService.delete(deleteConfirmId);
+      await registrosPrensaService.delete(deleteConfirmId);
       setSuccess('Registro eliminado correctamente');
       setDeleteConfirmId(null);
       loadData(currentPage);
@@ -233,7 +233,7 @@ function RegistrosMediosPageContent() {
       <div className="container mx-auto">
         <div className="app-page-card">
           <div className="app-page-header">
-            <h1 className="app-page-title">Registro de medios</h1>
+            <h1 className="app-page-title">Prensa</h1>
             {puedeEditar && (
               <button
                 type="button"
@@ -258,8 +258,8 @@ function RegistrosMediosPageContent() {
           )}
 
           {/* Tabla desktop */}
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse min-w-[900px]">
+          <div className="app-table-wrap hidden lg:block max-w-full">
+            <table className="w-full border-collapse min-w-[900px] app-table">
               <thead>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-3 py-2 text-left text-sm">Fecha</th>
@@ -289,12 +289,12 @@ function RegistrosMediosPageContent() {
                       </td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{(item.nombreDepartamento ?? nombreDepartamento(item.departamento)) || '-'}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{(item.nombreMunicipio ?? item.municipio) || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 font-medium text-gray-800 text-sm max-w-[180px] truncate" title={item.nombreMedio}>{item.nombreMedio || '-'}</td>
+                      <td className="border border-gray-300 px-3 py-2 font-medium text-gray-800 text-sm max-w-[180px] min-w-0" title={item.nombreMedio}>{item.nombreMedio || '-'}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{item.tipoMedio || '-'}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{String(item.citrep) === 'true' ? 'Sí' : 'No'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] truncate">{item.medio || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[150px] truncate" title={item.titular ?? ''}>{(item.titular ?? '') || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] truncate">{item.directorRegional || '-'}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] min-w-0">{item.medio || '-'}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[150px] min-w-0" title={item.titular ?? ''}>{(item.titular ?? '') || '-'}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] min-w-0">{item.directorRegional || '-'}</td>
                       {puedeEditar && (
                         <td className="border border-gray-300 px-3 py-2">
                           <div className="app-actions-cell">
@@ -365,7 +365,7 @@ function RegistrosMediosPageContent() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <FiRadio size={24} />
-                {editingItem ? 'Editar registro de medio' : 'Nuevo registro de medio'}
+                {editingItem ? 'Editar registro de prensa' : 'Nuevo registro de prensa'}
               </h2>
               <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600" title="Cerrar"><FiX size={24} /></button>
             </div>
@@ -472,7 +472,7 @@ function RegistrosMediosPageContent() {
         open={deleteConfirmId != null}
         onClose={handleDeleteCancel}
         onConfirm={handleDeleteConfirm}
-        title="Eliminar registro de medio"
+        title="Eliminar registro de prensa"
         message="¿Está seguro de eliminar este registro? Esta acción no se puede deshacer."
         confirmLabel="Eliminar"
         cancelLabel="Cancelar"
@@ -483,10 +483,10 @@ function RegistrosMediosPageContent() {
   );
 }
 
-export default function RegistrosMediosPage() {
+export default function RegistrosPrensaPage() {
   return (
     <ProtectedRoute moduleCode="REGISTROS_MEDIOS" requiredRole="CONSULTA">
-      <RegistrosMediosPageContent />
+      <RegistrosPrensaPageContent />
     </ProtectedRoute>
   );
 }

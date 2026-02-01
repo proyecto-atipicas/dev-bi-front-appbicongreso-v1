@@ -3,15 +3,20 @@ import {
   ActividadCronograma,
   CreateActividadCronogramaRequest,
   UpdateActividadCronogramaRequest,
+  TipoCronograma,
 } from '@/types/actividad-cronograma';
 
+const basePath = (tipo?: TipoCronograma) =>
+  tipo === 'CLIENTE' ? '/actividades-cronograma-cliente' : '/actividades-cronograma';
+
 export const actividadesCronogramaService = {
-  async getAll(componenteId?: number): Promise<ActividadCronograma[]> {
+  async getAll(componenteId?: number, tipo?: TipoCronograma): Promise<ActividadCronograma[]> {
     try {
       const params = new URLSearchParams();
       if (componenteId != null) params.append('componenteId', componenteId.toString());
       const query = params.toString();
-      const url = query ? `/actividades-cronograma?${query}` : '/actividades-cronograma';
+      const path = basePath(tipo);
+      const url = query ? `${path}?${query}` : path;
       const response = await api.get<ActividadCronograma[]>(url);
       return Array.isArray(response.data) ? response.data : [];
     } catch (error) {
@@ -19,39 +24,40 @@ export const actividadesCronogramaService = {
     }
   },
 
-  async getById(id: number): Promise<ActividadCronograma> {
+  async getById(id: number, tipo?: TipoCronograma): Promise<ActividadCronograma> {
     try {
       if (!id || id <= 0) throw new Error('ID de actividad inválido');
-      const response = await api.get<ActividadCronograma>(`/actividades-cronograma/${id}`);
+      const response = await api.get<ActividadCronograma>(`${basePath(tipo)}/${id}`);
       return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
   },
 
-  async create(data: CreateActividadCronogramaRequest): Promise<ActividadCronograma> {
+  async create(data: CreateActividadCronogramaRequest, tipo?: TipoCronograma): Promise<ActividadCronograma> {
     try {
-      const response = await api.post<ActividadCronograma>('/actividades-cronograma', data);
+      const payload = tipo === 'CLIENTE' ? { ...data, tipoCronograma: 'CLIENTE' as const } : data;
+      const response = await api.post<ActividadCronograma>(basePath(tipo), payload);
       return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
   },
 
-  async update(id: number, data: UpdateActividadCronogramaRequest): Promise<ActividadCronograma> {
+  async update(id: number, data: UpdateActividadCronogramaRequest, tipo?: TipoCronograma): Promise<ActividadCronograma> {
     try {
       if (!id || id <= 0) throw new Error('ID de actividad inválido');
-      const response = await api.patch<ActividadCronograma>(`/actividades-cronograma/${id}`, data);
+      const response = await api.patch<ActividadCronograma>(`${basePath(tipo)}/${id}`, data);
       return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
   },
 
-  async delete(id: number): Promise<void> {
+  async delete(id: number, tipo?: TipoCronograma): Promise<void> {
     try {
       if (!id || id <= 0) throw new Error('ID de actividad inválido');
-      await api.delete(`/actividades-cronograma/${id}`);
+      await api.delete(`${basePath(tipo)}/${id}`);
     } catch (error) {
       throw new Error(handleApiError(error));
     }

@@ -379,12 +379,12 @@ function ActividadesContent() {
           )}
 
           {/* Vista escritorio - Tabla */}
-          <div className="hidden lg:block overflow-x-auto">
+          <div className="app-table-wrap hidden lg:block max-w-full">
             {actividadesFiltradas.length === 0 ? (
               <p className="text-gray-500 py-8 text-center">No hay actividades registradas.</p>
             ) : (
               <>
-                <table className="w-full border-collapse">
+                <table className="w-full border-collapse app-table">
                   <thead>
                     <tr className="bg-gray-50">
                       <th className="border border-gray-300 px-4 py-3 text-left">Componente</th>

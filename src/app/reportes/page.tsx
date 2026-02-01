@@ -607,9 +607,9 @@ function ReportesPageContent() {
             {puedeVerDashboard && (
               <>
                 {/* Vista de tabla para desktop */}
-                <div className="hidden lg:block bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
+                <div className="hidden lg:block bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden max-w-full">
+                  <div className="app-table-wrap overflow-x-auto max-w-full">
+                    <table className="w-full app-table border-collapse">
                       <thead className="bg-gradient-to-r from-blue-50 to-blue-100 border-b border-gray-200">
                         <tr>
                           <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">

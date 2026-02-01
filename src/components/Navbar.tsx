@@ -97,7 +97,7 @@ export default function Navbar() {
     { id: 'reportes', href: '/reportes', label: 'Reportes', icon: FiBarChart2, moduleCode: 'REPORTES' },
     {
       id: 'cronograma',
-      label: 'Cronograma',
+      label: 'Cronograma interno',
       icon: FiList,
       moduleCodes: ['CRONOGRAMA'],
       children: [
@@ -105,7 +105,17 @@ export default function Navbar() {
         { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA' },
       ],
     },
-    { id: 'medios', href: '/registros-medios', label: 'Medios', icon: FiRadio, moduleCode: 'REGISTROS_MEDIOS' },
+    {
+      id: 'cronograma-cliente',
+      label: 'Cronograma cliente',
+      icon: FiList,
+      moduleCodes: ['CRONOGRAMA_CLIENTE'],
+      children: [
+        { href: '/cronograma-cliente/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_CLIENTE' },
+        { href: '/cronograma-cliente/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_CLIENTE' },
+      ],
+    },
+    { id: 'prensa', href: '/registros-prensa', label: 'Prensa', icon: FiRadio, moduleCode: 'REGISTROS_MEDIOS' },
   ];
 
   const visibleNavItems = navStructure.filter((item) => {

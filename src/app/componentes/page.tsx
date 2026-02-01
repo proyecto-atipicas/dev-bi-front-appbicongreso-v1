@@ -170,7 +170,7 @@ function ComponentesPageContent() {
           )}
 
           {/* Vista de escritorio - Tabla */}
-          <div className="hidden lg:block overflow-x-auto">
+          <div className="app-table-wrap hidden lg:block max-w-full">
             <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">

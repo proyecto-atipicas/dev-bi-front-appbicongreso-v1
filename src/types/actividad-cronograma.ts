@@ -1,3 +1,5 @@
+export type TipoCronograma = 'INTERNO' | 'CLIENTE';
+
 export interface ActividadCronograma {
   id: number;
   componenteId: number;
@@ -12,6 +14,8 @@ export interface ActividadCronograma {
   estadoActividadPlazo: string;
   estadoActividadEjecucion: string;
   createdAt: string;
+  /** INTERNO = Cronograma interno, CLIENTE = Cronograma cliente */
+  tipoCronograma?: TipoCronograma;
   /** Número de reportes de avance registrados para esta actividad (solo lectura, viene del backend). */
   cantidadReportes?: number;
 }
@@ -26,6 +30,7 @@ export interface CreateActividadCronogramaRequest {
   usuarioId: number;
   estadoActividadPlazo: string;
   estadoActividadEjecucion: string;
+  tipoCronograma?: TipoCronograma;
 }
 
 export interface UpdateActividadCronogramaRequest {

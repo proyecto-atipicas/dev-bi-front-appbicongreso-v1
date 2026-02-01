@@ -13,6 +13,14 @@
     @apply bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-100 text-gray-900 antialiased;
     font-feature-settings: 'rlig' 1, 'calt' 1;
   }
+  /* Evitar desborde horizontal: contenedores no superan el viewport */
+  main {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .container {
+    max-width: 100%;
+  }
 }
 
 /* ============================================
@@ -143,6 +151,13 @@
   flex-wrap: wrap;
 }
 
+/* Tabla: ancho contenido y texto que se ajuste sin desbordar */
+.app-table {
+  table-layout: fixed;
+  width: 100%;
+  max-width: 100%;
+}
+
 /* Encabezados de tabla */
 .app-table th {
   padding: 0.75rem 1rem;
@@ -152,14 +167,39 @@
   color: #374151;
   background-color: #f9fafb;
   border: 1px solid #e5e7eb;
+  min-width: 0;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
-/* Celdas de tabla */
+/* Celdas de tabla: texto se ajusta (wrap), no se desborda */
 .app-table td {
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
   color: #4b5563;
   border: 1px solid #e5e7eb;
+  min-width: 0;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Tablas sin clase app-table dentro de app-page-card o container: mismo comportamiento */
+.app-page-card table,
+.container table {
+  table-layout: fixed;
+  width: 100%;
+  max-width: 100%;
+}
+.app-page-card table th,
+.app-page-card table td,
+.container table th,
+.container table td {
+  min-width: 0;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 /* Título de modal (h2) - consistencia tipográfica */
@@ -170,17 +210,26 @@
   color: #1e293b;
 }
 
-/* Contenedor de página (card blanco) */
+/* Contenedor de página (card blanco) - no desbordar */
 .app-page-card {
   background-color: white;
   border-radius: 1rem;
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   padding: 1rem;
+  max-width: 100%;
+  overflow: hidden;
 }
 @media (min-width: 640px) {
   .app-page-card {
     padding: 1.5rem 2rem;
   }
+}
+
+/* Wrapper de tablas: no superar 100% del contenedor, scroll horizontal si hace falta */
+.app-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ============================================
@@ -435,7 +484,7 @@ html {
 }
 
 /* ============================================
-   CRONOGRAMA GANTT - Agrupación por componentes
+   Cronograma interno GANTT - Agrupación por componentes
    ============================================ */
 .cronograma-gantt .bar-componente-header .bar {
   fill: #6366f1;

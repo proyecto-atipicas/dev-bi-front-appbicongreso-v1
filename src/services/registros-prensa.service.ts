@@ -1,25 +1,25 @@
 import { api, handleApiError } from '@/lib/api';
 import {
-  RegistroMedio,
-  RegistrosMediosPageResult,
-  CreateRegistroMedioRequest,
-  UpdateRegistroMedioRequest,
-} from '@/types/registro-medio';
+  RegistroPrensa,
+  RegistrosPrensaPageResult,
+  CreateRegistroPrensaRequest,
+  UpdateRegistroPrensaRequest,
+} from '@/types/registro-prensa';
 
-export const registrosMediosService = {
-  async getAll(): Promise<RegistroMedio[]> {
+export const registrosPrensaService = {
+  async getAll(): Promise<RegistroPrensa[]> {
     try {
-      const response = await api.get<RegistroMedio[]>('/registros-medios');
+      const response = await api.get<RegistroPrensa[]>('/registros-prensa');
       return response.data || [];
     } catch (error) {
       throw new Error(handleApiError(error));
     }
   },
 
-  async getPage(page: number, limit: number): Promise<RegistrosMediosPageResult> {
+  async getPage(page: number, limit: number): Promise<RegistrosPrensaPageResult> {
     try {
       if (page < 1 || limit < 1) throw new Error('page y limit deben ser positivos');
-      const response = await api.get<RegistrosMediosPageResult>('/registros-medios', {
+      const response = await api.get<RegistrosPrensaPageResult>('/registros-prensa', {
         params: { page, limit },
       });
       const data = response.data;
@@ -34,29 +34,29 @@ export const registrosMediosService = {
     }
   },
 
-  async getById(id: number): Promise<RegistroMedio> {
+  async getById(id: number): Promise<RegistroPrensa> {
     try {
       if (!id || id <= 0) throw new Error('ID inválido');
-      const response = await api.get<RegistroMedio>(`/registros-medios/${id}`);
+      const response = await api.get<RegistroPrensa>(`/registros-prensa/${id}`);
       return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
   },
 
-  async create(data: CreateRegistroMedioRequest): Promise<RegistroMedio> {
+  async create(data: CreateRegistroPrensaRequest): Promise<RegistroPrensa> {
     try {
-      const response = await api.post<RegistroMedio>('/registros-medios', data);
+      const response = await api.post<RegistroPrensa>('/registros-prensa', data);
       return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
   },
 
-  async update(id: number, data: UpdateRegistroMedioRequest): Promise<RegistroMedio> {
+  async update(id: number, data: UpdateRegistroPrensaRequest): Promise<RegistroPrensa> {
     try {
       if (!id || id <= 0) throw new Error('ID inválido');
-      const response = await api.patch<RegistroMedio>(`/registros-medios/${id}`, data);
+      const response = await api.patch<RegistroPrensa>(`/registros-prensa/${id}`, data);
       return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
@@ -66,7 +66,7 @@ export const registrosMediosService = {
   async delete(id: number): Promise<void> {
     try {
       if (!id || id <= 0) throw new Error('ID inválido');
-      await api.delete(`/registros-medios/${id}`);
+      await api.delete(`/registros-prensa/${id}`);
     } catch (error) {
       throw new Error(handleApiError(error));
     }
