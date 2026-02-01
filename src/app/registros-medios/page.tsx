@@ -104,10 +104,8 @@ function RegistrosMediosPageContent() {
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
-  const paginatedItems = useMemo(
-    () => items.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE),
-    [items, currentPage],
-  );
+  // Los items ya vienen paginados del servidor, no necesitamos hacer slice adicional
+  const paginatedItems = items;
 
   const nombreDepartamento = useCallback(
     (codigoONombre: string) =>

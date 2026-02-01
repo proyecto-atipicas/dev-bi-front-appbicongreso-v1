@@ -387,6 +387,7 @@ function ActividadesContent() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="bg-gray-50">
+                      <th className="border border-gray-300 px-4 py-3 text-left">Código</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Componente</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Cortes contractuales</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Actividad</th>
@@ -401,6 +402,7 @@ function ActividadesContent() {
                   <tbody>
                     {paginatedActividades.map((a) => (
                       <tr key={a.id} className="hover:bg-gray-50">
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.id ?? 'n/a'}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.componenteNombre ?? '-'}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.corteContractualNombre ?? '-'}</td>
                         <td className="border border-gray-300 px-4 py-3 font-medium text-gray-800 max-w-xs" title={a.actividad}>
@@ -764,6 +766,7 @@ function ActividadesContent() {
                       <option key={op} value={op}>{op}</option>
                     ))}
                   </select>
+                  
                 </div>
               </div>
             </div>
