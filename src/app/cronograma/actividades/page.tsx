@@ -387,7 +387,7 @@ function ActividadesContent() {
                 <table className="w-full border-collapse app-table">
                   <thead>
                     <tr className="bg-gray-50">
-                      <th className="border border-gray-300 px-4 py-3 text-left">Código</th>
+                      <th className="border border-gray-300 px-4 py-3 text-left">Código Actividad</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Componente</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Cortes contractuales</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Actividad</th>
