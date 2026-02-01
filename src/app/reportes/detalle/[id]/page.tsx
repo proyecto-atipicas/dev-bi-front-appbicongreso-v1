@@ -428,8 +428,8 @@ function DetalleKPIContent() {
                   No hay reportes registrados aún
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
+                <div className="app-table-wrap overflow-x-auto max-w-full">
+                  <table className="w-full app-table border-collapse">
                     <thead className="bg-gray-50 border-b border-gray-200">
                       <tr>
                         <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">

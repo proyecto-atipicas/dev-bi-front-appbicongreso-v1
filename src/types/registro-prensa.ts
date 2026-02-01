@@ -1,11 +1,11 @@
-export interface RegistrosMediosPageResult {
-  data: RegistroMedio[];
+export interface RegistrosPrensaPageResult {
+  data: RegistroPrensa[];
   total: number;
   page: number;
   limit: number;
 }
 
-export interface RegistroMedio {
+export interface RegistroPrensa {
   id: number;
   fecha: string;
   departamento: string;
@@ -19,15 +19,12 @@ export interface RegistroMedio {
   directorRegional: string | null;
   createdAt: string;
   updatedAt: string;
-  /** Nombre del departamento (para mostrar; viene del backend cuando guardamos código) */
   nombreDepartamento?: string;
-  /** Nombre del municipio (para mostrar; viene del backend cuando guardamos código) */
   nombreMunicipio?: string;
-  /** ID del usuario que reporta (director regional). El nombre viene en directorRegional. */
   usuarioReportaId?: number | null;
 }
 
-export interface CreateRegistroMedioRequest {
+export interface CreateRegistroPrensaRequest {
   fecha: string;
   departamento: string;
   municipio: string;
@@ -37,11 +34,10 @@ export interface CreateRegistroMedioRequest {
   medio?: string;
   titular?: string;
   evidencia?: string;
-  /** ID del usuario que reporta (director regional). Se guarda la relación con users. */
   usuarioReportaId?: number | null;
 }
 
-export interface UpdateRegistroMedioRequest {
+export interface UpdateRegistroPrensaRequest {
   fecha?: string;
   departamento?: string;
   municipio?: string;

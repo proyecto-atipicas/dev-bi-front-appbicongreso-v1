@@ -306,7 +306,7 @@ function KPIsPageContent() {
           )}
 
           {/* Vista de escritorio - Tabla */}
-          <div className="hidden lg:block overflow-x-auto">
+          <div className="app-table-wrap hidden lg:block max-w-full">
             <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">
@@ -325,12 +325,12 @@ function KPIsPageContent() {
                       {kpi.componenteNombre}
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
-                      <div className="max-w-xs truncate" title={kpi.kpiNombre}>
+                      <div className="max-w-xs min-w-0" title={kpi.kpiNombre}>
                         {kpi.kpiNombre}
                       </div>
                     </td>
                     <td className="border border-gray-300 px-4 py-3 text-sm text-gray-600">
-                      <div className="max-w-xs truncate" title={kpi.formula || '-'}>
+                      <div className="max-w-xs min-w-0" title={kpi.formula || '-'}>
                         {kpi.formula || '-'}
                       </div>
                     </td>

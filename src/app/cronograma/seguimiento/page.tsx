@@ -179,7 +179,7 @@ function SeguimientoContent() {
             <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-white shadow-sm border border-gray-200">
               <FiTrendingUp className="text-blue-600" size={28} />
             </span>
-            Seguimiento del cronograma
+            Seguimiento del cronograma interno
           </h1>
         </header>
 
@@ -395,7 +395,7 @@ function SeguimientoContent() {
         {/* Fila 4: Cronograma Gantt a ancho completo */}
         <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6 overflow-hidden">
           <div className="mb-4">
-            <h2 className="text-lg font-semibold text-gray-800">Cronograma (vista Gantt)</h2>
+            <h2 className="text-lg font-semibold text-gray-800">Cronograma interno (vista Gantt)</h2>
             {hayFiltrosActivos && (
               <p className="text-sm text-gray-500 mt-1">
                 {actividadesFiltradas.length} {actividadesFiltradas.length === 1 ? 'actividad' : 'actividades'} según filtros aplicados

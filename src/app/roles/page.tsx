@@ -117,7 +117,7 @@ function RolesPageContent() {
             </div>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="app-table-wrap overflow-x-auto max-w-full">
             <table className="w-full border-collapse app-table">
               <thead>
                 <tr className="bg-gray-50">
@@ -139,7 +139,7 @@ function RolesPageContent() {
                         {role.tipo}
                       </span>
                     </td>
-                    <td className="border border-gray-300 px-4 py-3 text-sm text-gray-600 max-w-xs truncate">
+                    <td className="border border-gray-300 px-4 py-3 text-sm text-gray-600 max-w-xs min-w-0">
                       {role.descripcion || '—'}
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
