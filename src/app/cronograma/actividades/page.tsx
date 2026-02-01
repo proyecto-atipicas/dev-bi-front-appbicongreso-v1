@@ -766,8 +766,26 @@ function ActividadesContent() {
                       <option key={op} value={op}>{op}</option>
                     ))}
                   </select>
-                  
                 </div>
+              </div>
+              {/* Footer con botones */}
+              <div className="flex gap-4 w-full mt-6 pt-4 border-t border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => handleUpdate(editingId)}
+                  className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+                >
+                  <FiSave size={18} />
+                  Guardar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setEditingId(null); setEditForm({}); }}
+                  className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+                >
+                  <FiX size={18} />
+                  Cancelar
+                </button>
               </div>
             </div>
           </div>
