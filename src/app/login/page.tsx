@@ -209,7 +209,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <p className="text-center text-gray-500 text-sm mt-6">
-          © 2024 App BI. Todos los derechos reservados.
+          © 2024 App BI. Todos los derechos reservados.!
         </p>
       </div>
     </div>
