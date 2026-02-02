@@ -9,8 +9,14 @@ import {
 export const registrosPrensaService = {
   async getAll(): Promise<RegistroPrensa[]> {
     try {
-      const response = await api.get<RegistroPrensa[]>('/registros-prensa');
-      return response.data || [];
+      // Ruta /all devuelve siempre array (igual que actividades)
+      const response = await api.get<RegistroPrensa[] | { data?: RegistroPrensa[] }>('/registros-prensa/all');
+      const raw = response.data;
+      if (Array.isArray(raw)) return raw;
+      if (raw && typeof raw === 'object' && Array.isArray((raw as { data?: RegistroPrensa[] }).data)) {
+        return (raw as { data: RegistroPrensa[] }).data;
+      }
+      return [];
     } catch (error) {
       throw new Error(handleApiError(error));
     }
@@ -19,15 +25,24 @@ export const registrosPrensaService = {
   async getPage(page: number, limit: number): Promise<RegistrosPrensaPageResult> {
     try {
       if (page < 1 || limit < 1) throw new Error('page y limit deben ser positivos');
-      const response = await api.get<RegistrosPrensaPageResult>('/registros-prensa', {
+      const response = await api.get<RegistrosPrensaPageResult | RegistroPrensa[]>('/registros-prensa', {
         params: { page, limit },
       });
-      const data = response.data;
+      const raw = response.data;
+      // El interceptor puede dejar { data: [], total, page, limit } o en algunos casos el array directo
+      const list = Array.isArray(raw)
+        ? raw
+        : Array.isArray((raw as { data?: RegistroPrensa[] })?.data)
+          ? (raw as { data: RegistroPrensa[] }).data
+          : [];
+      const total = Array.isArray(raw) ? raw.length : Number((raw as { total?: number })?.total ?? 0);
+      const pageNum = Array.isArray(raw) ? 1 : Number((raw as { page?: number })?.page ?? page);
+      const limitNum = Array.isArray(raw) ? limit : Number((raw as { limit?: number })?.limit ?? limit);
       return {
-        data: Array.isArray(data?.data) ? data.data : [],
-        total: Number(data?.total ?? 0),
-        page: Number(data?.page ?? page),
-        limit: Number(data?.limit ?? limit),
+        data: list,
+        total,
+        page: pageNum,
+        limit: limitNum,
       };
     } catch (error) {
       throw new Error(handleApiError(error));

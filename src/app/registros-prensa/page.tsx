@@ -40,7 +40,6 @@ function RegistrosPrensaPageContent() {
   const puedeSeleccionarDirector = isSuperUser || canAccessModule('REGISTROS_MEDIOS', 'ADMIN');
 
   const [items, setItems] = useState<RegistroPrensa[]>([]);
-  const [totalItems, setTotalItems] = useState(0);
   const [usuarios, setUsuarios] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -94,34 +93,26 @@ function RegistrosPrensaPageContent() {
     return list;
   }, [filterDepartamento, filterMunicipio, filterTipoMedio, filterMedio, filterSearch]);
 
-  const loadData = useCallback(async (page: number = 1) => {
+  const itemsFiltrados = useMemo(() => applyFiltersToData(items), [items, applyFiltersToData]);
+
+  // Igual que cronograma actividades: cargar todo con getAll() una vez, filtrar y paginar en cliente
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-      if (hasFilters) {
-        const all = await registrosPrensaService.getAll();
-        const filtered = applyFiltersToData(Array.isArray(all) ? all : []);
-        setItems(filtered);
-        setTotalItems(filtered.length);
-        setCurrentPage(1);
-      } else {
-        const result = await registrosPrensaService.getPage(page, ITEMS_PER_PAGE);
-        setItems(result.data);
-        setTotalItems(result.total);
-      }
+      const all = await registrosPrensaService.getAll();
+      setItems(Array.isArray(all) ? all : []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al cargar los registros');
       setItems([]);
     } finally {
       setLoading(false);
     }
-  }, [hasFilters, applyFiltersToData]);
+  }, []);
 
   useEffect(() => {
-    if (!hasFilters) {
-      loadData(currentPage);
-    }
-  }, [currentPage, hasFilters, loadData]);
+    loadData();
+  }, [loadData]);
 
   useEffect(() => {
     if (filterDepartamento.trim() === '') {
@@ -150,17 +141,30 @@ function RegistrosPrensaPageContent() {
     }
   }, [showModal, puedeSeleccionarDirector]);
 
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
-  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
-  const paginatedItems = useMemo(
-    () => items.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE),
-    [items, currentPage],
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(itemsFiltrados.length / ITEMS_PER_PAGE)),
+    [itemsFiltrados.length],
   );
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+  const paginatedItems = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return itemsFiltrados.slice(start, start + ITEMS_PER_PAGE);
+  }, [itemsFiltrados, currentPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterDepartamento, filterMunicipio, filterTipoMedio, filterMedio, filterSearch]);
+
+  // Si tras filtrar o cargar hay menos páginas, no dejar currentPage fuera de rango
+  useEffect(() => {
+    if (totalPages >= 1 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
 
   const applyFilters = useCallback(() => {
     setCurrentPage(1);
-    loadData(1);
-  }, [loadData]);
+  }, []);
 
   const clearFilters = useCallback(() => {
     setFilterDepartamento('');
@@ -272,13 +276,13 @@ function RegistrosPrensaPageContent() {
       await registrosPrensaService.delete(deleteConfirmId);
       setSuccess('Registro eliminado correctamente');
       setDeleteConfirmId(null);
-      loadData(currentPage);
+      loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al eliminar');
     } finally {
       setDeleteLoading(false);
     }
-  }, [deleteConfirmId, loadData, currentPage]);
+  }, [deleteConfirmId, loadData]);
 
   const puedeEditar = canAccessModule('REGISTROS_MEDIOS', 'AGENTE');
 
@@ -446,12 +450,12 @@ function RegistrosPrensaPageContent() {
                 )}
               </tbody>
             </table>
-            {totalItems > 0 && (
+            {itemsFiltrados.length > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
-                totalItems={totalItems}
+                totalItems={itemsFiltrados.length}
                 itemsPerPage={ITEMS_PER_PAGE}
               />
             )}
@@ -459,7 +463,7 @@ function RegistrosPrensaPageContent() {
 
           {/* Cards móvil */}
           <div className="lg:hidden space-y-4">
-            {items.length === 0 ? (
+            {itemsFiltrados.length === 0 ? (
               <p className="text-gray-500 py-8 text-center">No hay registros. {puedeEditar && 'Use "Nuevo registro" para agregar uno.'}</p>
             ) : (
               paginatedItems.map((item) => (
@@ -483,12 +487,12 @@ function RegistrosPrensaPageContent() {
                 </div>
               ))
             )}
-            {totalItems > 0 && (
+            {itemsFiltrados.length > 0 && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
-                totalItems={totalItems}
+                totalItems={itemsFiltrados.length}
                 itemsPerPage={ITEMS_PER_PAGE}
               />
             )}

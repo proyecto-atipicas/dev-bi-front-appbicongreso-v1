@@ -8,7 +8,8 @@ export interface ReporteAvance {
   evidenciaUrl: string | null;
   fechaRecepcionEvidencia: string | null;
   fechaEvidenciaFinalizada: string | null;
-  tramitadaPor: string | null;
+  tramitadaPorUsuarioId: number | null;
+  tramitadaPorNombre: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,5 +23,5 @@ export interface CreateReporteAvanceRequest {
   evidenciaUrl?: string;
   fechaRecepcionEvidencia?: string;
   fechaEvidenciaFinalizada?: string;
-  tramitadaPor?: string;
+  tramitadaPorUsuarioId?: number | null;
 }

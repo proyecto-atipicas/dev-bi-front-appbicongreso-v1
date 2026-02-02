@@ -29,9 +29,9 @@ api.interceptors.request.use(
 // Interceptor para manejar errores de autenticación y conexión
 api.interceptors.response.use(
   (response: AxiosResponse) => {
-    // Extraer data de la respuesta si viene envuelta en el formato estándar
-    if (response.data && response.data.success !== undefined && response.data.data) {
-      return { ...response, data: response.data.data };
+    // Extraer data si viene envuelta en { success, data } (igual que actividades-cronograma)
+    if (response.data && typeof response.data === 'object' && 'success' in response.data && 'data' in response.data) {
+      return { ...response, data: (response.data as { data: unknown }).data };
     }
     return response;
   },
