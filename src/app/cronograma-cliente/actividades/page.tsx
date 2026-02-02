@@ -664,8 +664,8 @@ function ActividadesContent() {
         {/* Modal editar actividad */}
         {editingId != null && actividadesFiltradas.some((a) => a.id === editingId) && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-4">
+            <div className="bg-white rounded-lg w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between p-4 sm:p-6 border-b border-gray-100 flex-shrink-0">
                 <h2 className="text-2xl font-bold flex items-center gap-2">
                   <FiEdit2 size={24} />
                   Editar Actividad
@@ -674,6 +674,7 @@ function ActividadesContent() {
                   <FiX size={24} />
                 </button>
               </div>
+              <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Componente *</label>
@@ -767,6 +768,25 @@ function ActividadesContent() {
                     ))}
                   </select>
                 </div>
+              </div>
+              </div>
+              <div className="p-4 sm:p-6 border-t border-gray-100 bg-gray-50/50 flex-shrink-0 flex gap-4">
+                <button
+                  type="button"
+                  onClick={() => editingId != null && handleUpdate(editingId)}
+                  className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+                >
+                  <FiSave size={18} />
+                  Guardar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setEditingId(null); setEditForm({}); }}
+                  className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+                >
+                  <FiX size={18} />
+                  Cancelar
+                </button>
               </div>
             </div>
           </div>
