@@ -3,9 +3,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { kpisService } from '@/services/kpis.service';
+import { usersService } from '@/services/users.service';
 import { KPI, CreateKPIRequest, UpdateKPIRequest } from '@/types/kpi';
 import { componentsService } from '@/services/components.service';
 import { Component, ComponentType } from '@/types/component';
+import { User } from '@/types/auth';
 import { FiEdit, FiX, FiSave, FiBarChart2, FiSearch } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -18,6 +20,7 @@ const ITEMS_PER_PAGE = 10;
 function KPIsPageContent() {
   const [kpis, setKpis] = useState<KPI[]>([]);
   const [components, setComponents] = useState<Component[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingKPI, setEditingKPI] = useState<KPI | null>(null);
@@ -37,7 +40,7 @@ function KPIsPageContent() {
     fuente: '',
     frecuencia: '',
     metaUmbral: '',
-    responsableDato: '',
+    responsableDatoUsuarioId: undefined,
     herramienta: '',
     riesgoControl: '',
     accionMitigacion: '',
@@ -80,6 +83,23 @@ function KPIsPageContent() {
     loadComponents();
   }, [loadComponents]);
 
+  const loadUsers = useCallback(async () => {
+    try {
+      const data = await usersService.getAll();
+      setUsers(Array.isArray(data) ? data : []);
+    } catch {
+      setUsers([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  /** Nombre para mostrar en desplegable: nombres + apellidos o email */
+  const getUserDisplayName = (u: User) =>
+    [u.nombres, u.apellidos].filter(Boolean).join(' ').trim() || u.email || `Usuario ${u.id}`;
+
   // Obtener todos los componentes activos
   const getActiveComponents = () => {
     return components.filter(comp => comp.activo);
@@ -108,7 +128,7 @@ function KPIsPageContent() {
         fuente: kpi.fuente || '',
         frecuencia: kpi.frecuencia || '',
         metaUmbral: kpi.metaUmbral || '',
-        responsableDato: kpi.responsableDato || '',
+        responsableDatoUsuarioId: kpi.responsableDatoUsuarioId ?? undefined,
         herramienta: kpi.herramienta || '',
         riesgoControl: kpi.riesgoControl || '',
         accionMitigacion: kpi.accionMitigacion || '',
@@ -129,7 +149,7 @@ function KPIsPageContent() {
         fuente: '',
         frecuencia: '',
         metaUmbral: '',
-        responsableDato: '',
+        responsableDatoUsuarioId: undefined,
         herramienta: '',
         riesgoControl: '',
         accionMitigacion: '',
@@ -153,15 +173,17 @@ function KPIsPageContent() {
     e.preventDefault();
     setError('');
     setSuccess('');
-    const payload = { ...formData };
-    if (!payload.inicioMedicion) delete (payload as Record<string, unknown>).inicioMedicion;
+    const payload = { ...formData } as Record<string, unknown>;
+    if (!payload.inicioMedicion) delete payload.inicioMedicion;
+    payload.responsableDatoUsuarioId = formData.responsableDatoUsuarioId ?? null;
+    delete payload.responsableDato; // ya no se usa; el backend espera responsableDatoUsuarioId
 
     try {
       if (editingKPI) {
-        await kpisService.update(editingKPI.id, payload);
+        await kpisService.update(editingKPI.id, payload as unknown as UpdateKPIRequest);
         setSuccess('KPI actualizado exitosamente');
       } else {
-        await kpisService.create(payload);
+        await kpisService.create(payload as unknown as CreateKPIRequest);
         setSuccess('KPI creado exitosamente');
       }
       handleCloseModal();
@@ -705,15 +727,24 @@ function KPIsPageContent() {
                 <label className="block text-sm font-medium mb-1">
                   Responsable del Dato
                 </label>
-                <input
-                  type="text"
-                  value={formData.responsableDato}
-                  onChange={(e) =>
-                    setFormData({ ...formData, responsableDato: e.target.value })
-                  }
+                <select
+                  value={formData.responsableDatoUsuarioId ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setFormData({
+                      ...formData,
+                      responsableDatoUsuarioId: v === '' ? undefined : Number(v),
+                    });
+                  }}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Responsable de proporcionar el dato"
-                />
+                >
+                  <option value="">Seleccione</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {getUserDisplayName(u)}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
