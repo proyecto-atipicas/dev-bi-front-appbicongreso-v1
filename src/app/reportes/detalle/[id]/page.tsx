@@ -307,10 +307,10 @@ function DetalleKPIContent() {
               
               {/* Solo Responsable y Frecuencia */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {kpi.responsableDato && (
+                {kpi.responsableDatoNombre && (
                   <div>
                     <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Responsable del Dato</p>
-                    <p className="text-base font-semibold text-gray-800">{kpi.responsableDato}</p>
+                    <p className="text-base font-semibold text-gray-800">{kpi.responsableDatoNombre}</p>
                   </div>
                 )}
                 {kpi.frecuencia && (
@@ -601,13 +601,13 @@ function DetalleKPIContent() {
                     <p className="text-sm font-medium text-gray-800 whitespace-pre-wrap">{kpi.metaUmbral}</p>
                   </div>
                 )}
-                {kpi.responsableDato && (
+                {kpi.responsableDatoNombre && (
                   <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 rounded-lg border border-slate-200 shadow-sm">
                     <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2 flex items-center gap-2">
                       <span>👤</span>
                       Responsable del Dato
                     </h4>
-                    <p className="text-base font-semibold text-gray-800">{kpi.responsableDato}</p>
+                    <p className="text-base font-semibold text-gray-800">{kpi.responsableDatoNombre}</p>
                   </div>
                 )}
               </div>

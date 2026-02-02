@@ -12,7 +12,8 @@ export interface KPI {
   fuente?: string;
   frecuencia?: string;
   metaUmbral?: string;
-  responsableDato?: string;
+  responsableDatoUsuarioId?: number | null;
+  responsableDatoNombre?: string | null;
   herramienta?: string;
   riesgoControl?: string;
   accionMitigacion?: string;
@@ -34,7 +35,7 @@ export interface CreateKPIRequest {
   fuente?: string;
   frecuencia?: string;
   metaUmbral?: string;
-  responsableDato?: string;
+  responsableDatoUsuarioId?: number | null;
   herramienta?: string;
   riesgoControl?: string;
   accionMitigacion?: string;
@@ -54,7 +55,7 @@ export interface UpdateKPIRequest {
   fuente?: string;
   frecuencia?: string;
   metaUmbral?: string;
-  responsableDato?: string;
+  responsableDatoUsuarioId?: number | null;
   herramienta?: string;
   riesgoControl?: string;
   accionMitigacion?: string;
