@@ -572,3 +572,125 @@ html {
   fill: #fff;
   font-weight: 600;
 }
+
+/* Gantt SVAR: contenedor con altura fija y scroll interno */
+.cronograma-gantt-readonly {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  font-size: calc(1em - 3pt);
+}
+.cronograma-gantt-readonly > * {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  height: 100%;
+}
+.cronograma-gantt-readonly .wx-gantt {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0;
+  overflow: auto !important;
+}
+
+/* Gantt: 60% tabla actividades, 40% área de barras */
+.cronograma-gantt-readonly .wx-layout {
+  display: flex !important;
+}
+.cronograma-gantt-readonly .wx-layout > div:first-child {
+  flex: 6 1 60% !important;
+  min-width: 0;
+}
+.cronograma-gantt-readonly .wx-layout > div:first-child .wx-table-container {
+  flex: 1 1 100% !important;
+  max-width: 100% !important;
+}
+.cronograma-gantt-readonly .wx-layout > div:last-child {
+  flex: 4 1 40% !important;
+  min-width: 0;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+}
+.cronograma-gantt-readonly .wx-layout > div:last-child .wx-chart {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cronograma-gantt-readonly .wx-scale {
+  flex-shrink: 0;
+}
+/* Mantener la barra de escala visible al hacer scroll */
+.cronograma-gantt-readonly .wx-chart .wx-scale {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+/* Gantt: nombres de componentes (summary) en negrita */
+.cronograma-gantt-readonly .wx-table-container tr[data-id^="5000"] .wx-text,
+.cronograma-gantt-readonly .wx-table-container tr[data-id^="5000"] .wx-content,
+.cronograma-gantt-readonly .wx-table-container td[data-id^="5000"] .wx-text,
+.cronograma-gantt-readonly .wx-table-container td[data-id^="5000"] .wx-content {
+  font-weight: 700;
+}
+
+/* Gantt solo visualización: ocultar handles de inicio/fin de barra (SVAR) */
+.cronograma-gantt-readonly .wx-resizer,
+.cronograma-gantt-readonly .wx-resizer-line {
+  display: none !important;
+}
+.cronograma-gantt-readonly .wx-bar {
+  cursor: default !important;
+}
+
+/* Contenedor de la etiqueta en la barra: no recortar el texto */
+.cronograma-gantt-readonly .wx-bar .wx-content,
+.cronograma-gantt-readonly .wx-bar .wx-GKbcLEGA.wx-content {
+  overflow: visible !important;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Etiqueta de duración: tamaño reducido para que no se corte, legible sobre azul/verde */
+.cronograma-gantt-readonly .gantt-bar-duration {
+  white-space: nowrap;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #fef3c7;
+  text-shadow: 0 0 1px #334155, 0 1px 2px #334155, 1px 0 1px #334155, 0 -1px 1px #334155, -1px 0 1px #334155;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+/* Gantt: menos espacio entre celdas de semana y día en el timeline */
+.cronograma-gantt-readonly .wx-scale .wx-cell {
+  padding-left: 1px;
+  padding-right: 1px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Gantt: línea roja vertical para la fecha del día (punto de referencia) */
+.cronograma-gantt-readonly .gantt-today-line {
+  position: relative;
+  border-left: 2px solid #dc2626;
+  box-sizing: border-box;
+}
+/* Extender la línea hacia abajo sobre el área de barras */
+.cronograma-gantt-readonly .gantt-today-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 2px;
+  height: 5000px;
+  background: #dc2626;
+  pointer-events: none;
+  z-index: 1;
+}

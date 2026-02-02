@@ -11,8 +11,8 @@ import { Component } from '@/types/component';
 import type { User } from '@/types/auth';
 import { FiTrendingUp, FiLayers, FiCheckSquare, FiX, FiClock, FiUsers } from 'react-icons/fi';
 
-const CronogramaFrappeGantt = dynamic(
-  () => import('@/components/CronogramaFrappeGantt').then((mod) => mod.default),
+const CronogramaSvarGantt = dynamic(
+  () => import('@/components/CronogramaSvarGantt').then((mod) => mod.default),
   { ssr: false, loading: () => <div className="h-[320px] flex items-center justify-center text-gray-500">Cargando cronograma...</div> },
 );
 import {
@@ -401,10 +401,10 @@ function SeguimientoContent() {
             )}
           </div>
           <div className="min-w-0 w-full">
-            <CronogramaFrappeGantt
+            <CronogramaSvarGantt
               actividades={actividadesFiltradas}
-              height={Math.min(Math.max(320, actividadesFiltradas.length * 36), 520)}
-              defaultViewMode="Week"
+              height={420}
+              defaultScale="week"
             />
           </div>
         </section>
