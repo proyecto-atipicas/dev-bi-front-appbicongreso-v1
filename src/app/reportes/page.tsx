@@ -81,12 +81,12 @@ function ReportesPageContent() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Permisos por módulo REPORTES
-  const isConsulta = canAccessModule('REPORTES', 'CONSULTA');
-  const isAgente = getModuleRole('REPORTES') === 'AGENTE';
-  const isAdmin = getModuleRole('REPORTES') === 'ADMIN';
-  const puedeCrearReportes = canAccessModule('REPORTES', 'AGENTE');
-  const puedeVerDashboard = canAccessModule('REPORTES', 'CONSULTA');
+  // Permisos por módulo SEGUIMIENTO_KPIS
+  const isConsulta = canAccessModule('SEGUIMIENTO_KPIS', 'CONSULTA');
+  const isAgente = getModuleRole('SEGUIMIENTO_KPIS') === 'AGENTE';
+  const isAdmin = getModuleRole('SEGUIMIENTO_KPIS') === 'ADMIN';
+  const puedeCrearReportes = canAccessModule('SEGUIMIENTO_KPIS', 'AGENTE');
+  const puedeVerDashboard = canAccessModule('SEGUIMIENTO_KPIS', 'CONSULTA');
 
   // Cargar estadísticas en chunks
   const loadEstadisticasEnChunks = useCallback((kpiIds: number[], delay: number = 0) => {
@@ -922,7 +922,7 @@ function ReportesPageContent() {
 
 export default function ReportesPage() {
   return (
-    <ProtectedRoute moduleCode="REPORTES" requiredRole="CONSULTA">
+    <ProtectedRoute moduleCode="SEGUIMIENTO_KPIS" requiredRole="CONSULTA">
       <ReportesPageContent />
     </ProtectedRoute>
   );

@@ -417,7 +417,7 @@ function SeguimientoContent() {
 
 export default function SeguimientoPage() {
   return (
-    <ProtectedRoute moduleCode="CRONOGRAMA" requiredRole="CONSULTA">
+    <ProtectedRoute moduleCode="CRONOGRAMA_INTERNO" requiredRole="CONSULTA">
       <SeguimientoContent />
     </ProtectedRoute>
   );

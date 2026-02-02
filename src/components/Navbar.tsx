@@ -94,15 +94,15 @@ export default function Navbar() {
         { href: '/kpis', label: 'KPIs', icon: FiBarChart2, moduleCode: 'KPIS' },
       ],
     },
-    { id: 'reportes', href: '/reportes', label: 'Reportes', icon: FiBarChart2, moduleCode: 'REPORTES' },
+    { id: 'reportes', href: '/reportes', label: 'Seguimiento KPIs', icon: FiBarChart2, moduleCode: 'SEGUIMIENTO_KPIS' },
     {
       id: 'cronograma',
       label: 'Cronograma interno',
       icon: FiList,
-      moduleCodes: ['CRONOGRAMA'],
+      moduleCodes: ['CRONOGRAMA_INTERNO'],
       children: [
-        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA' },
-        { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA' },
+        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_INTERNO' },
+        { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_INTERNO' },
       ],
     },
     {

@@ -7,7 +7,7 @@ import { ModuleRoleType } from '@/types/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  /** Código del módulo (ej: USUARIOS, REPORTES). Si se indica, se exige el rol en ese módulo. */
+  /** Código del módulo (ej: USUARIOS, SEGUIMIENTO_KPIS). Si se indica, se exige el rol en ese módulo. */
   moduleCode?: string;
   /** Rol mínimo requerido en el módulo (CONSULTA = solo lectura, AGENTE = edición, ADMIN = total). */
   requiredRole?: ModuleRoleType;

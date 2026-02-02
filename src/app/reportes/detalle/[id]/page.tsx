@@ -56,9 +56,9 @@ function DetalleKPIContent() {
   const [showDeleteReporteConfirm, setShowDeleteReporteConfirm] = useState(false);
   const [deleteReporteLoading, setDeleteReporteLoading] = useState(false);
 
-  const isAgente = getModuleRole('REPORTES') === 'AGENTE';
-  const isAdmin = getModuleRole('REPORTES') === 'ADMIN';
-  const puedeCrearReportes = canAccessModule('REPORTES', 'AGENTE');
+  const isAgente = getModuleRole('SEGUIMIENTO_KPIS') === 'AGENTE';
+  const isAdmin = getModuleRole('SEGUIMIENTO_KPIS') === 'ADMIN';
+  const puedeCrearReportes = canAccessModule('SEGUIMIENTO_KPIS', 'AGENTE');
 
   // Cargar datos del KPI
   const loadData = useCallback(async () => {
@@ -880,7 +880,7 @@ function DetalleKPIContent() {
 
 export default function DetalleKPIPage() {
   return (
-    <ProtectedRoute moduleCode="REPORTES" requiredRole="CONSULTA">
+    <ProtectedRoute moduleCode="SEGUIMIENTO_KPIS" requiredRole="CONSULTA">
       <DetalleKPIContent />
     </ProtectedRoute>
   );

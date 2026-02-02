@@ -83,7 +83,7 @@ function ActividadesContent() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const puedeCrear = canAccessModule('CRONOGRAMA', 'AGENTE');
+  const puedeCrear = canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE');
 
   const loadData = useCallback(async () => {
     try {
@@ -938,7 +938,7 @@ function ActividadesContent() {
 
 export default function ActividadesPage() {
   return (
-    <ProtectedRoute moduleCode="CRONOGRAMA" requiredRole="CONSULTA">
+    <ProtectedRoute moduleCode="CRONOGRAMA_INTERNO" requiredRole="CONSULTA">
       <ActividadesContent />
     </ProtectedRoute>
   );
