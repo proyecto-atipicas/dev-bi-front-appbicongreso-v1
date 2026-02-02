@@ -22,7 +22,7 @@ function HomePageContent() {
   const router = useRouter();
 
   const tieneAdmin = canAccessModule('USUARIOS', 'CONSULTA') || canAccessModule('COMPONENTES', 'CONSULTA') || canAccessModule('CORTES_CONTRACTUALES', 'CONSULTA') || canAccessModule('KPIS', 'CONSULTA');
-  const soloReportes = user && !isSuperUser && !tieneAdmin && canAccessModule('REPORTES', 'CONSULTA');
+  const soloReportes = user && !isSuperUser && !tieneAdmin && canAccessModule('SEGUIMIENTO_KPIS', 'CONSULTA');
 
   useEffect(() => {
     if (soloReportes) {
@@ -54,16 +54,16 @@ function HomePageContent() {
     ...(canAccessModule('KPIS', 'CONSULTA') ? [
       { href: '/kpis', label: 'KPIs', description: 'Parametrización de indicadores', icon: FiBarChart2, color: 'from-green-500 to-green-600', bgColor: 'bg-green-50', iconColor: 'text-green-600' },
     ] : []),
-    ...(canAccessModule('REPORTES', 'CONSULTA') ? [{
+    ...(canAccessModule('SEGUIMIENTO_KPIS', 'CONSULTA') ? [{
       href: '/reportes',
       label: 'Reportes',
-      description: canAccessModule('REPORTES', 'AGENTE') ? 'Visualiza y crea reportes de KPIs' : 'Consulta reportes y estadísticas',
+      description: canAccessModule('SEGUIMIENTO_KPIS', 'AGENTE') ? 'Visualiza y crea reportes de KPIs' : 'Consulta reportes y estadísticas',
       icon: FiFileText,
       color: 'from-orange-500 to-orange-600',
       bgColor: 'bg-orange-50',
       iconColor: 'text-orange-600',
     }] : []),
-    ...(canAccessModule('CRONOGRAMA', 'CONSULTA') ? [
+    ...(canAccessModule('CRONOGRAMA_INTERNO', 'CONSULTA') ? [
       { href: '/cronograma/actividades', label: 'Actividades', description: 'Crear y gestionar actividades del cronograma', icon: FiList, color: 'from-teal-500 to-teal-600', bgColor: 'bg-teal-50', iconColor: 'text-teal-600' },
       { href: '/cronograma/seguimiento', label: 'Seguimiento', description: 'Ver cronograma en vista Gantt', icon: FiTrendingUp, color: 'from-cyan-500 to-cyan-600', bgColor: 'bg-cyan-50', iconColor: 'text-cyan-600' },
     ] : []),
@@ -74,7 +74,7 @@ function HomePageContent() {
       icon: FiCheckCircle,
       text: isSuperUser
         ? 'Acceso completo al sistema'
-        : canAccessModule('REPORTES', 'AGENTE') || canAccessModule('CRONOGRAMA', 'AGENTE') || canAccessModule('REGISTROS_MEDIOS', 'AGENTE')
+        : canAccessModule('SEGUIMIENTO_KPIS', 'AGENTE') || canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE') || canAccessModule('REGISTROS_MEDIOS', 'AGENTE')
         ? 'Puedes diligenciar información'
         : 'Puedes consultar reportes',
       color: 'text-green-600',

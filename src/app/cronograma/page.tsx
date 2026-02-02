@@ -18,7 +18,7 @@ function CronogramaRedirect() {
 
 export default function CronogramaPage() {
   return (
-    <ProtectedRoute moduleCode="CRONOGRAMA" requiredRole="CONSULTA">
+    <ProtectedRoute moduleCode="CRONOGRAMA_INTERNO" requiredRole="CONSULTA">
       <CronogramaRedirect />
     </ProtectedRoute>
   );
