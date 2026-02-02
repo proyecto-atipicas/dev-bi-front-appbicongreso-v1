@@ -46,7 +46,10 @@ type FormDataActividad = Omit<CreateActividadCronogramaRequest, 'corteContractua
 };
 
 function ActividadesContent() {
-  const { canAccessModule } = useAuth();
+  const { canAccessModule, user } = useAuth();
+  const userDisplayName = user
+    ? [user.nombres, user.apellidos].filter(Boolean).join(' ').trim() || user.email || ''
+    : '';
   const [actividades, setActividades] = useState<ActividadCronograma[]>([]);
   const [components, setComponents] = useState<Component[]>([]);
   const [cortesContractuales, setCortesContractuales] = useState<CorteContractual[]>([]);
@@ -83,7 +86,7 @@ function ActividadesContent() {
     evidenciaUrl: '',
     fechaRecepcionEvidencia: '',
     fechaEvidenciaFinalizada: '',
-    tramitadaPor: '',
+    tramitadaPorUsuarioId: undefined,
   });
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -206,7 +209,7 @@ function ActividadesContent() {
       evidenciaUrl: '',
       fechaRecepcionEvidencia: '',
       fechaEvidenciaFinalizada: '',
-      tramitadaPor: '',
+      tramitadaPorUsuarioId: user?.id ?? undefined,
     };
     try {
       const reportes = await reportesAvanceService.getByActividadId(a.id);
@@ -222,7 +225,7 @@ function ActividadesContent() {
           evidenciaUrl: ultimo.evidenciaUrl ?? '',
           fechaRecepcionEvidencia: toDate(ultimo.fechaRecepcionEvidencia),
           fechaEvidenciaFinalizada: toDate(ultimo.fechaEvidenciaFinalizada),
-          tramitadaPor: ultimo.tramitadaPor ?? '',
+          tramitadaPorUsuarioId: user?.id ?? undefined,
         });
       } else {
         setReporteFormData(defaults);
@@ -255,7 +258,7 @@ function ActividadesContent() {
         evidenciaUrl: reporteFormData.evidenciaRecibida ? (reporteFormData.evidenciaUrl || undefined) : undefined,
         fechaRecepcionEvidencia: reporteFormData.evidenciaRecibida ? (reporteFormData.fechaRecepcionEvidencia || undefined) : undefined,
         fechaEvidenciaFinalizada: reporteFormData.evidenciaRecibida ? (reporteFormData.fechaEvidenciaFinalizada || undefined) : undefined,
-        tramitadaPor: reporteFormData.tramitadaPor?.trim() || undefined,
+        tramitadaPorUsuarioId: reporteFormData.tramitadaPorUsuarioId ?? user?.id ?? null,
       });
       setSuccess('Reporte de avance registrado correctamente.');
       handleCloseReporteModal();
@@ -913,9 +916,9 @@ function ActividadesContent() {
                   <label className="block text-sm font-medium mb-1">Tramitada por</label>
                   <input
                     type="text"
-                    value={reporteFormData.tramitadaPor ?? ''}
-                    onChange={(e) => setReporteFormData({ ...reporteFormData, tramitadaPor: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    readOnly
+                    value={userDisplayName}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
                     placeholder="Nombre de quien tramita"
                   />
                 </div>
