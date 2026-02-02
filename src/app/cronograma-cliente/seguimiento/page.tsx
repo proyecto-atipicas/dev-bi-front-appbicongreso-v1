@@ -9,7 +9,7 @@ import { usersService } from '@/services/users.service';
 import { ActividadCronograma } from '@/types/actividad-cronograma';
 import { Component } from '@/types/component';
 import type { User } from '@/types/auth';
-import { FiTrendingUp, FiLayers, FiCheckSquare, FiFilter, FiX, FiClock, FiUsers } from 'react-icons/fi';
+import { FiTrendingUp, FiLayers, FiCheckSquare, FiX, FiClock, FiUsers } from 'react-icons/fi';
 
 const CronogramaFrappeGantt = dynamic(
   () => import('@/components/CronogramaFrappeGantt').then((mod) => mod.default),
@@ -183,70 +183,68 @@ function SeguimientoContent() {
           </h1>
         </header>
 
-        {/* Fila 2: Filtros en barra contenida */}
-        <div className="flex flex-col gap-2 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
-            <span className="text-xs font-medium text-gray-500 flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
-              <FiFilter size={14} />
-              Filtros
-            </span>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              <select
-                value={filtros.componenteId}
-                onChange={(e) => setFiltros((f) => ({ ...f, componenteId: e.target.value === '' ? '' : Number(e.target.value) }))}
-                className="w-full min-w-0 max-w-[200px] sm:max-w-[180px] px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white text-gray-700 truncate"
-                title="Componente"
-              >
-                <option value="">Componente: Todos</option>
-                {components.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nombre}</option>
-                ))}
-              </select>
-              <select
-                value={filtros.responsableId}
-                onChange={(e) => setFiltros((f) => ({ ...f, responsableId: e.target.value === '' ? '' : Number(e.target.value) }))}
-                className="w-full min-w-0 max-w-[200px] sm:max-w-[180px] px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white text-gray-700 truncate"
-                title="Responsable"
-              >
-                <option value="">Responsable: Todos</option>
-                {responsablesEnActividades.map((u) => (
-                  <option key={u.id} value={u.id}>{`${u.nombres} ${u.apellidos}`.trim() || u.email}</option>
-                ))}
-              </select>
-              <select
-                value={filtros.estadoEjecucion}
-                onChange={(e) => setFiltros((f) => ({ ...f, estadoEjecucion: e.target.value }))}
-                className="w-full min-w-0 max-w-[200px] sm:max-w-[160px] px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white text-gray-700 truncate"
-                title="Estado ejecución"
-              >
-                <option value="">Estado: Todos</option>
-                {opcionesEstadoEjecucion.map((op) => (
-                  <option key={op} value={op}>{op}</option>
-                ))}
-              </select>
-              <select
-                value={filtros.estadoPlazo}
-                onChange={(e) => setFiltros((f) => ({ ...f, estadoPlazo: e.target.value }))}
-                className="w-full min-w-0 max-w-[200px] sm:max-w-[160px] px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white text-gray-700 truncate"
-                title="Plazo"
-              >
-                <option value="">Plazo: Todos</option>
-                {opcionesEstadoPlazo.map((op) => (
-                  <option key={op} value={op}>{op}</option>
-                ))}
-              </select>
-              {hayFiltrosActivos && (
-                <button
-                  type="button"
-                  onClick={limpiarFiltros}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors shrink-0"
-                >
-                  <FiX size={14} />
-                  Limpiar
-                </button>
-              )}
-            </div>
+        {/* Filtros */}
+        <div className="app-filters-panel">
+          <div className="app-filters-field">
+            <label className="app-filters-label">Filtrar por componente</label>
+            <select
+              value={filtros.componenteId}
+              onChange={(e) => setFiltros((f) => ({ ...f, componenteId: e.target.value === '' ? '' : Number(e.target.value) }))}
+              className="app-filters-select"
+            >
+              <option value="">Todos</option>
+              {components.map((c) => (
+                <option key={c.id} value={c.id}>{c.nombre}</option>
+              ))}
+            </select>
           </div>
+          <div className="app-filters-field">
+            <label className="app-filters-label">Responsable</label>
+            <select
+              value={filtros.responsableId}
+              onChange={(e) => setFiltros((f) => ({ ...f, responsableId: e.target.value === '' ? '' : Number(e.target.value) }))}
+              className="app-filters-select"
+            >
+              <option value="">Todos</option>
+              {responsablesEnActividades.map((u) => (
+                <option key={u.id} value={u.id}>{`${u.nombres} ${u.apellidos}`.trim() || u.email}</option>
+              ))}
+            </select>
+          </div>
+          <div className="app-filters-field">
+            <label className="app-filters-label">Estado ejecución</label>
+            <select
+              value={filtros.estadoEjecucion}
+              onChange={(e) => setFiltros((f) => ({ ...f, estadoEjecucion: e.target.value }))}
+              className="app-filters-select"
+            >
+              <option value="">Todos</option>
+              {opcionesEstadoEjecucion.map((op) => (
+                <option key={op} value={op}>{op}</option>
+              ))}
+            </select>
+          </div>
+          <div className="app-filters-field">
+            <label className="app-filters-label">Estado plazo</label>
+            <select
+              value={filtros.estadoPlazo}
+              onChange={(e) => setFiltros((f) => ({ ...f, estadoPlazo: e.target.value }))}
+              className="app-filters-select"
+            >
+              <option value="">Todos</option>
+              {opcionesEstadoPlazo.map((op) => (
+                <option key={op} value={op}>{op}</option>
+              ))}
+            </select>
+          </div>
+          {hayFiltrosActivos && (
+            <div className="app-filters-actions">
+              <button type="button" onClick={limpiarFiltros} className="app-filters-btn app-filters-btn-secondary">
+                <FiX size={14} className="inline mr-1" />
+                Limpiar
+              </button>
+            </div>
+          )}
         </div>
 
         {error && (

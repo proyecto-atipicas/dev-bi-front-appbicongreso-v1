@@ -233,6 +233,85 @@
 }
 
 /* ============================================
+   PANEL DE FILTROS UNIFICADO (todas las vistas)
+   ============================================ */
+.app-filters-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.app-filters-field {
+  flex: 1;
+  min-width: 140px;
+  max-width: 100%;
+}
+.app-filters-field-wide {
+  flex: 1;
+  min-width: 180px;
+  max-width: 100%;
+}
+.app-filters-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+  margin-bottom: 0.25rem;
+}
+.app-filters-input,
+.app-filters-select {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.app-filters-input:focus,
+.app-filters-select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+.app-filters-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  align-items: center;
+}
+.app-filters-btn {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 0.5rem;
+  transition: background-color 0.2s, color 0.2s;
+}
+.app-filters-btn-primary {
+  background-color: #2563eb;
+  color: white;
+  border: none;
+}
+.app-filters-btn-primary:hover {
+  background-color: #1d4ed8;
+}
+.app-filters-btn-secondary {
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+}
+.app-filters-btn-secondary:hover {
+  background-color: #e5e7eb;
+}
+
+/* ============================================
    UTILIDADES RESPONSIVE
    ============================================ */
 
