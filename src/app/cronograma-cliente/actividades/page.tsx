@@ -322,13 +322,13 @@ function ActividadesContent() {
           )}
 
           {actividades.length > 0 && (
-            <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Filtrar por componente</label>
+            <div className="app-filters-panel">
+              <div className="app-filters-field">
+                <label className="app-filters-label">Filtrar por componente</label>
                 <select
                   value={componenteIdFilter}
                   onChange={(e) => setComponenteIdFilter(e.target.value === '' ? '' : Number(e.target.value))}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="app-filters-select"
                 >
                   <option value="">Todos los componentes</option>
                   {components.map((c) => (
@@ -336,12 +336,12 @@ function ActividadesContent() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Filtrar por corte contractual</label>
+              <div className="app-filters-field">
+                <label className="app-filters-label">Filtrar por corte contractual</label>
                 <select
                   value={corteContractualIdFilter}
                   onChange={(e) => setCorteContractualIdFilter(e.target.value === '' ? '' : Number(e.target.value))}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="app-filters-select"
                 >
                   <option value="">Todos los cortes</option>
                   {cortesContractuales.map((c) => (
@@ -349,12 +349,12 @@ function ActividadesContent() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Estado plazo</label>
+              <div className="app-filters-field">
+                <label className="app-filters-label">Estado plazo</label>
                 <select
                   value={estadoPlazoFilter}
                   onChange={(e) => setEstadoPlazoFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="app-filters-select"
                 >
                   <option value="">Todos</option>
                   {OPCIONES_ESTADO_PLAZO.map((op) => (
@@ -362,12 +362,12 @@ function ActividadesContent() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Estado ejecución</label>
+              <div className="app-filters-field">
+                <label className="app-filters-label">Estado ejecución</label>
                 <select
                   value={estadoEjecucionFilter}
                   onChange={(e) => setEstadoEjecucionFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="app-filters-select"
                 >
                   <option value="">Todos</option>
                   {OPCIONES_ESTADO_EJECUCION.map((op) => (

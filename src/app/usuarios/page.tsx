@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
-import { usersService } from '@/services/users.service';
+import { usersService, UsersPageFilters } from '@/services/users.service';
 import { rolesService } from '@/services/roles.service';
 import { userModuleRolesService, Modulo } from '@/services/user-module-roles.service';
 import { User, Role, CreateUserRequest, UpdateUserRequest, ModuleRoleType } from '@/types/auth';
@@ -46,13 +46,25 @@ function UsuariosPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [filterRoleId, setFilterRoleId] = useState<number | ''>('');
+  const [filterActivo, setFilterActivo] = useState<'' | 'true' | 'false'>('');
+  const [filterSearch, setFilterSearch] = useState('');
 
-  const loadData = useCallback(async (page: number = 1) => {
+  const filters: UsersPageFilters = useMemo(() => {
+    const f: UsersPageFilters = {};
+    if (filterRoleId !== '') f.roleId = filterRoleId;
+    if (filterActivo === 'true') f.activo = true;
+    if (filterActivo === 'false') f.activo = false;
+    if (filterSearch.trim() !== '') f.search = filterSearch.trim();
+    return f;
+  }, [filterRoleId, filterActivo, filterSearch]);
+
+  const loadData = useCallback(async (page: number = 1, filtersToUse?: UsersPageFilters) => {
     try {
       setLoading(true);
       setError('');
       const [pageResult, rolesData] = await Promise.all([
-        usersService.getPage(page, ITEMS_PER_PAGE),
+        usersService.getPage(page, ITEMS_PER_PAGE, filtersToUse ?? filters),
         rolesService.getAll(),
       ]);
       setUsers(pageResult.data);
@@ -67,11 +79,23 @@ function UsuariosPageContent() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filters]);
 
   useEffect(() => {
     loadData(currentPage);
   }, [currentPage, loadData]);
+
+  const applyFilters = useCallback(() => {
+    setCurrentPage(1);
+    loadData(1);
+  }, [loadData]);
+
+  const clearFilters = useCallback(() => {
+    setFilterRoleId('');
+    setFilterActivo('');
+    setFilterSearch('');
+    setCurrentPage(1);
+  }, []);
 
   useEffect(() => {
     rolesService.getAll().then(setRoles).catch(() => setRoles([]));
@@ -235,6 +259,54 @@ function UsuariosPageContent() {
               <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
             </div>
           )}
+
+          {/* Filtros */}
+          <div className="app-filters-panel">
+            <div className="app-filters-field">
+              <label className="app-filters-label">Rol</label>
+              <select
+                value={filterRoleId === '' ? '' : filterRoleId}
+                onChange={(e) => setFilterRoleId(e.target.value === '' ? '' : Number(e.target.value))}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.nombre}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Estado</label>
+              <select
+                value={filterActivo}
+                onChange={(e) => setFilterActivo((e.target.value || '') as '' | 'true' | 'false')}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                <option value="true">Activo</option>
+                <option value="false">Inactivo</option>
+              </select>
+            </div>
+            <div className="app-filters-field-wide">
+              <label className="app-filters-label">Nombre o correo</label>
+              <input
+                type="text"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+                placeholder="Buscar por nombre, apellido, email o usuario"
+                className="app-filters-input"
+              />
+            </div>
+            <div className="app-filters-actions">
+              <button type="button" onClick={applyFilters} className="app-filters-btn app-filters-btn-primary">
+                Filtrar
+              </button>
+              <button type="button" onClick={clearFilters} className="app-filters-btn app-filters-btn-secondary">
+                Limpiar
+              </button>
+            </div>
+          </div>
 
           {/* Vista de escritorio - Tabla */}
           <div className="app-table-wrap hidden lg:block max-w-full">

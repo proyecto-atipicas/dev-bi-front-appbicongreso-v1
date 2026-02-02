@@ -8,6 +8,12 @@ export interface UsersPageResult {
   limit: number;
 }
 
+export interface UsersPageFilters {
+  roleId?: number;
+  activo?: boolean;
+  search?: string;
+}
+
 export const usersService = {
   async getAll(): Promise<User[]> {
     try {
@@ -18,10 +24,28 @@ export const usersService = {
     }
   },
 
-  async getPage(page: number, limit: number): Promise<UsersPageResult> {
+  /** Lista de usuarios para selector "quien reporta" en Prensa. Requiere ADMIN en REGISTROS_MEDIOS. */
+  async getListaParaReporta(): Promise<User[]> {
+    try {
+      const response = await api.get<User[]>('/usuarios/lista-para-reporta');
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error) {
+      throw new Error(handleApiError(error));
+    }
+  },
+
+  async getPage(
+    page: number,
+    limit: number,
+    filters?: UsersPageFilters,
+  ): Promise<UsersPageResult> {
     try {
       if (page < 1 || limit < 1) throw new Error('page y limit deben ser positivos');
-      const response = await api.get<UsersPageResult>('/usuarios', { params: { page, limit } });
+      const params: Record<string, string | number | boolean | undefined> = { page, limit };
+      if (filters?.roleId != null) params.roleId = filters.roleId;
+      if (filters?.activo !== undefined) params.activo = filters.activo;
+      if (filters?.search != null && filters.search !== '') params.search = filters.search;
+      const response = await api.get<UsersPageResult>('/usuarios', { params });
       const d = response.data;
       return {
         data: Array.isArray(d?.data) ? d.data : [],

@@ -64,25 +64,73 @@ function RegistrosPrensaPageContent() {
   const [municipios, setMunicipios] = useState<DiviMunicipio[]>([]);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [filterDepartamento, setFilterDepartamento] = useState('');
+  const [filterMunicipio, setFilterMunicipio] = useState('');
+  const [filterTipoMedio, setFilterTipoMedio] = useState('');
+  const [filterMedio, setFilterMedio] = useState('');
+  const [filterSearch, setFilterSearch] = useState('');
+  const [municipiosFiltro, setMunicipiosFiltro] = useState<DiviMunicipio[]>([]);
+
+  const hasFilters = filterDepartamento !== '' || filterMunicipio !== '' || filterTipoMedio !== '' || filterMedio !== '' || filterSearch.trim() !== '';
+
+  const applyFiltersToData = useCallback((data: RegistroPrensa[]) => {
+    let list = Array.isArray(data) ? data : [];
+    if (filterDepartamento !== '') {
+      list = list.filter((r) => (r.departamento ?? '') === filterDepartamento);
+    }
+    if (filterMunicipio !== '') {
+      list = list.filter((r) => (r.municipio ?? '') === filterMunicipio);
+    }
+    if (filterTipoMedio !== '') {
+      list = list.filter((r) => (r.tipoMedio ?? '') === filterTipoMedio);
+    }
+    if (filterMedio !== '') {
+      list = list.filter((r) => (r.medio ?? '') === filterMedio);
+    }
+    if (filterSearch.trim() !== '') {
+      const q = filterSearch.trim().toLowerCase();
+      list = list.filter((r) => (r.nombreMedio ?? '').toLowerCase().includes(q) || (r.titular ?? '').toLowerCase().includes(q));
+    }
+    return list;
+  }, [filterDepartamento, filterMunicipio, filterTipoMedio, filterMedio, filterSearch]);
 
   const loadData = useCallback(async (page: number = 1) => {
     try {
       setLoading(true);
       setError('');
-      const result = await registrosPrensaService.getPage(page, ITEMS_PER_PAGE);
-      setItems(result.data);
-      setTotalItems(result.total);
+      if (hasFilters) {
+        const all = await registrosPrensaService.getAll();
+        const filtered = applyFiltersToData(Array.isArray(all) ? all : []);
+        setItems(filtered);
+        setTotalItems(filtered.length);
+        setCurrentPage(1);
+      } else {
+        const result = await registrosPrensaService.getPage(page, ITEMS_PER_PAGE);
+        setItems(result.data);
+        setTotalItems(result.total);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al cargar los registros');
       setItems([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [hasFilters, applyFiltersToData]);
 
   useEffect(() => {
-    loadData(currentPage);
-  }, [currentPage, loadData]);
+    if (!hasFilters) {
+      loadData(currentPage);
+    }
+  }, [currentPage, hasFilters, loadData]);
+
+  useEffect(() => {
+    if (filterDepartamento.trim() === '') {
+      setMunicipiosFiltro([]);
+      setFilterMunicipio('');
+      return;
+    }
+    diviMunicipiosService.getByDepartamento(filterDepartamento).then(setMunicipiosFiltro).catch(() => setMunicipiosFiltro([]));
+  }, [filterDepartamento]);
 
   useEffect(() => {
     diviDepartamentosService.getAll().then(setDepartamentos).catch(() => setDepartamentos([]));
@@ -98,7 +146,7 @@ function RegistrosPrensaPageContent() {
 
   useEffect(() => {
     if (showModal && puedeSeleccionarDirector) {
-      usersService.getAll().then(setUsuarios).catch(() => setUsuarios([]));
+      usersService.getListaParaReporta().then(setUsuarios).catch(() => setUsuarios([]));
     }
   }, [showModal, puedeSeleccionarDirector]);
 
@@ -108,6 +156,20 @@ function RegistrosPrensaPageContent() {
     () => items.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE),
     [items, currentPage],
   );
+
+  const applyFilters = useCallback(() => {
+    setCurrentPage(1);
+    loadData(1);
+  }, [loadData]);
+
+  const clearFilters = useCallback(() => {
+    setFilterDepartamento('');
+    setFilterMunicipio('');
+    setFilterTipoMedio('');
+    setFilterMedio('');
+    setFilterSearch('');
+    setCurrentPage(1);
+  }, []);
 
   const nombreDepartamento = useCallback(
     (codigoONombre: string) =>
@@ -165,10 +227,10 @@ function RegistrosPrensaPageContent() {
       setError('Complete los campos requeridos: Fecha, Departamento, Municipio, Nombre de medio, Tipo de medio.');
       return;
     }
-    const usuarioReportaId =
-      (formData.usuarioReportaId != null && formData.usuarioReportaId > 0)
-        ? formData.usuarioReportaId
-        : (user?.id ?? null);
+    // Admin/Super: usan el usuario seleccionado en el dropdown. Agente: siempre el usuario actual (campo no editable).
+    const usuarioReportaId = puedeSeleccionarDirector
+      ? (formData.usuarioReportaId != null && formData.usuarioReportaId > 0 ? formData.usuarioReportaId : (user?.id ?? null))
+      : (user?.id ?? null);
     const payload = {
       fecha: formData.fecha,
       departamento: formData.departamento,
@@ -256,6 +318,82 @@ function RegistrosPrensaPageContent() {
               <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
             </div>
           )}
+
+          {/* Filtros */}
+          <div className="app-filters-panel">
+            <div className="app-filters-field">
+              <label className="app-filters-label">Departamento</label>
+              <select
+                value={filterDepartamento}
+                onChange={(e) => setFilterDepartamento(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {departamentos.map((d) => (
+                  <option key={d.codigoDepartamento} value={d.codigoDepartamento}>{d.nombre}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Municipio</label>
+              <select
+                value={filterMunicipio}
+                onChange={(e) => setFilterMunicipio(e.target.value)}
+                className="app-filters-select"
+                disabled={!filterDepartamento.trim()}
+              >
+                <option value="">Todos</option>
+                {municipiosFiltro.map((m) => (
+                  <option key={m.codigoMunicipio} value={m.codigoMunicipio}>{m.desMunicipio ?? m.codigoMunicipio}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Tipo de medio</label>
+              <select
+                value={filterTipoMedio}
+                onChange={(e) => setFilterTipoMedio(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {OPCIONES_TIPO_MEDIO.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Medio</label>
+              <select
+                value={filterMedio}
+                onChange={(e) => setFilterMedio(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {OPCIONES_MEDIO.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field-wide">
+              <label className="app-filters-label">Nombre de medio o titular</label>
+              <input
+                type="text"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+                placeholder="Buscar..."
+                className="app-filters-input"
+              />
+            </div>
+            <div className="app-filters-actions">
+              <button type="button" onClick={applyFilters} className="app-filters-btn app-filters-btn-primary">
+                Filtrar
+              </button>
+              <button type="button" onClick={clearFilters} className="app-filters-btn app-filters-btn-secondary">
+                Limpiar
+              </button>
+            </div>
+          </div>
 
           {/* Tabla desktop */}
           <div className="app-table-wrap hidden lg:block max-w-full">
@@ -440,6 +578,8 @@ function RegistrosPrensaPageContent() {
                       type="text"
                       readOnly
                       value={nombreQuienReporta}
+                      title="Solo lectura: usted es quien reporta"
+                      aria-readonly="true"
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
                     />
                   )}

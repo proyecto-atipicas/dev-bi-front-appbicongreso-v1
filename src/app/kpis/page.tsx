@@ -259,38 +259,47 @@ function KPIsPageContent() {
           </div>
 
           {/* Filtros */}
-          <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="relative">
-              <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-              <input
-                type="text"
-                placeholder="Buscar por nombre o componente..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
+          <div className="app-filters-panel">
+            <div className="app-filters-field-wide">
+              <label className="app-filters-label">Buscar por nombre o componente</label>
+              <div className="relative">
+                <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
+                <input
+                  type="text"
+                  placeholder="Buscar..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="app-filters-input pl-9"
+                />
+              </div>
             </div>
-            <select
-              value={filterComponente}
-              onChange={(e) => setFilterComponente(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">Todos los componentes</option>
-              {components.map((comp) => (
-                <option key={comp.id} value={comp.nombre}>
-                  {comp.nombre}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filterEstado}
-              onChange={(e) => setFilterEstado(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">Todos los estados</option>
-              <option value="activo">Activo</option>
-              <option value="inactivo">Inactivo</option>
-            </select>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Filtrar por componente</label>
+              <select
+                value={filterComponente}
+                onChange={(e) => setFilterComponente(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos los componentes</option>
+                {components.map((comp) => (
+                  <option key={comp.id} value={comp.nombre}>
+                    {comp.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Estado</label>
+              <select
+                value={filterEstado}
+                onChange={(e) => setFilterEstado(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos los estados</option>
+                <option value="activo">Activo</option>
+                <option value="inactivo">Inactivo</option>
+              </select>
+            </div>
           </div>
 
           {error && (
