@@ -4,6 +4,8 @@ Documento de referencia basado en la documentación oficial de **SVAR React Gant
 
 ---
 
+
+
 ## 1. Resumen
 
 - **Paquete:** `@svar-ui/react-gantt`
