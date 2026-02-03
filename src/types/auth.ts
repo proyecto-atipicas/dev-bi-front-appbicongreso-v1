@@ -10,15 +10,16 @@ export interface User {
   email: string;
   nombres: string;
   apellidos: string;
-  telefono?: string;
   activo: boolean;
   role: {
     id: number;
     nombre: string;
     tipo: 'SUPER_USUARIO' | 'ADMIN' | 'AGENTE' | 'CONSULTA';
   };
-  /** true si el usuario es SUPER_USUARIO (acceso a todos los módulos). */
+  /** true si el usuario es Super Usuario (acceso total). Viene del login/API. */
   isSuperUser?: boolean;
+  /** En listado/edición: valor en BD (is_super_usuario). Si true, no se muestra Acceso por módulos. */
+  isSuperUsuario?: boolean;
   /** Roles por módulo (solo para no super usuarios). */
   moduleRoles?: ModuleRolesMap;
   createdAt?: string;
@@ -66,8 +67,8 @@ export interface CreateUserRequest {
   password: string;
   nombres: string;
   apellidos: string;
-  telefono?: string;
-  roleId: number;
+  /** Si true, Super Usuario (acceso total). Si false, permisos por módulo. */
+  is_super_usuario?: boolean;
   activo?: boolean;
 }
 
@@ -77,7 +78,6 @@ export interface UpdateUserRequest {
   password?: string;
   nombres?: string;
   apellidos?: string;
-  telefono?: string;
-  roleId?: number;
+  is_super_usuario?: boolean;
   activo?: boolean;
 }

@@ -10,6 +10,8 @@ export interface UsersPageResult {
 
 export interface UsersPageFilters {
   roleId?: number;
+  /** true = solo Super Usuario, false = solo usuarios estándar */
+  esSuperUsuario?: boolean;
   activo?: boolean;
   search?: string;
 }
@@ -43,6 +45,8 @@ export const usersService = {
       if (page < 1 || limit < 1) throw new Error('page y limit deben ser positivos');
       const params: Record<string, string | number | boolean | undefined> = { page, limit };
       if (filters?.roleId != null) params.roleId = filters.roleId;
+      if (filters?.esSuperUsuario === true) params.esSuperUsuario = true;
+      else if (filters?.esSuperUsuario === false) params.esSuperUsuario = false;
       if (filters?.activo !== undefined) params.activo = filters.activo;
       if (filters?.search != null && filters.search !== '') params.search = filters.search;
       const response = await api.get<UsersPageResult>('/usuarios', { params });
