@@ -4,9 +4,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { usersService, UsersPageFilters } from '@/services/users.service';
-import { rolesService } from '@/services/roles.service';
 import { userModuleRolesService, Modulo } from '@/services/user-module-roles.service';
-import { User, Role, CreateUserRequest, UpdateUserRequest, ModuleRoleType } from '@/types/auth';
+import { User, CreateUserRequest, UpdateUserRequest, ModuleRoleType } from '@/types/auth';
 import { FiEdit, FiX, FiSave, FiUserPlus } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -24,21 +23,19 @@ function UsuariosPageContent() {
 
   const [users, setUsers] = useState<User[]>([]);
   const [totalItems, setTotalItems] = useState(0);
-  const [roles, setRoles] = useState<Role[]>([]);
   const [modulos, setModulos] = useState<Modulo[]>([]);
   const [moduleRolesEdit, setModuleRolesEdit] = useState<Record<string, ModuleRoleType>>({});
   const [loadingModuleRoles, setLoadingModuleRoles] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [formData, setFormData] = useState<CreateUserRequest>({
+  const [formData, setFormData] = useState<CreateUserRequest & { is_super_usuario?: boolean }>({
     username: '',
     email: '',
     password: '',
     nombres: '',
     apellidos: '',
-    telefono: '',
-    roleId: 0,
+    is_super_usuario: false,
     activo: true,
   });
   const [error, setError] = useState('');
@@ -46,33 +43,28 @@ function UsuariosPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [filterRoleId, setFilterRoleId] = useState<number | ''>('');
+  /** 'super' | 'estandar' | '' (todos) */
+  const [filterTipoUsuario, setFilterTipoUsuario] = useState<'' | 'super' | 'estandar'>('');
   const [filterActivo, setFilterActivo] = useState<'' | 'true' | 'false'>('');
   const [filterSearch, setFilterSearch] = useState('');
 
   const filters: UsersPageFilters = useMemo(() => {
     const f: UsersPageFilters = {};
-    if (filterRoleId !== '') f.roleId = filterRoleId;
+    if (filterTipoUsuario === 'super') f.esSuperUsuario = true;
+    else if (filterTipoUsuario === 'estandar') f.esSuperUsuario = false;
     if (filterActivo === 'true') f.activo = true;
     if (filterActivo === 'false') f.activo = false;
     if (filterSearch.trim() !== '') f.search = filterSearch.trim();
     return f;
-  }, [filterRoleId, filterActivo, filterSearch]);
+  }, [filterTipoUsuario, filterActivo, filterSearch]);
 
   const loadData = useCallback(async (page: number = 1, filtersToUse?: UsersPageFilters) => {
     try {
       setLoading(true);
       setError('');
-      const [pageResult, rolesData] = await Promise.all([
-        usersService.getPage(page, ITEMS_PER_PAGE, filtersToUse ?? filters),
-        rolesService.getAll(),
-      ]);
+      const pageResult = await usersService.getPage(page, ITEMS_PER_PAGE, filtersToUse ?? filters);
       setUsers(pageResult.data);
       setTotalItems(pageResult.total);
-      setRoles(rolesData);
-      if (rolesData.length > 0 && formData.roleId === 0) {
-        setFormData((prev) => ({ ...prev, roleId: rolesData[0].id }));
-      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al cargar los datos');
       setUsers([]);
@@ -91,14 +83,10 @@ function UsuariosPageContent() {
   }, [loadData]);
 
   const clearFilters = useCallback(() => {
-    setFilterRoleId('');
+    setFilterTipoUsuario('');
     setFilterActivo('');
     setFilterSearch('');
     setCurrentPage(1);
-  }, []);
-
-  useEffect(() => {
-    rolesService.getAll().then(setRoles).catch(() => setRoles([]));
   }, []);
 
   useEffect(() => {
@@ -110,26 +98,25 @@ function UsuariosPageContent() {
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
 
-  const selectedRoleTipo = editingUser
-    ? editingUser.role.tipo
-    : (roles.find((r) => r.id === formData.roleId)?.tipo ?? null);
-  const showModuleRolesSection =
-    puedeGestionarRolesPorModulo && selectedRoleTipo !== 'SUPER_USUARIO';
+  const isSuperUsuario = editingUser
+    ? (editingUser.role?.tipo === 'SUPER_USUARIO' || editingUser.isSuperUsuario)
+    : (formData.is_super_usuario === true);
+  const showModuleRolesSection = puedeGestionarRolesPorModulo && !isSuperUsuario;
 
   const handleOpenModal = useCallback((user?: User) => {
     if (user) {
       setEditingUser(user);
+      const superUser = user.role?.tipo === 'SUPER_USUARIO' || user.isSuperUsuario;
       setFormData({
         username: user.username,
         email: user.email,
         password: '',
         nombres: user.nombres,
         apellidos: user.apellidos,
-        telefono: user.telefono || '',
-        roleId: user.role.id,
+        is_super_usuario: superUser,
         activo: user.activo,
       });
-      if (user.role.tipo !== 'SUPER_USUARIO' && puedeGestionarRolesPorModulo) {
+      if (!superUser && puedeGestionarRolesPorModulo) {
         setLoadingModuleRoles(true);
         userModuleRolesService.getByUser(user.id).then((map) => {
           setModuleRolesEdit(map);
@@ -149,8 +136,7 @@ function UsuariosPageContent() {
         password: '',
         nombres: '',
         apellidos: '',
-        telefono: '',
-        roleId: roles[0]?.id || 0,
+        is_super_usuario: false,
         activo: true,
       });
       setModuleRolesEdit({});
@@ -158,7 +144,7 @@ function UsuariosPageContent() {
     setShowModal(true);
     setError('');
     setSuccess('');
-  }, [roles, puedeGestionarRolesPorModulo]);
+  }, [puedeGestionarRolesPorModulo]);
 
   const handleCloseModal = useCallback(() => {
     setShowModal(false);
@@ -174,17 +160,31 @@ function UsuariosPageContent() {
 
     try {
       if (editingUser) {
-        const updateData: UpdateUserRequest = { ...formData };
-        if (!updateData.password) {
-          delete updateData.password;
-        }
+        const updateData: UpdateUserRequest = {
+          username: formData.username,
+          email: formData.email,
+          nombres: formData.nombres,
+          apellidos: formData.apellidos,
+          is_super_usuario: formData.is_super_usuario,
+          activo: formData.activo,
+        };
+        if (formData.password) updateData.password = formData.password;
         await usersService.update(editingUser.id, updateData);
         if (showModuleRolesSection) {
           await userModuleRolesService.setForUser(editingUser.id, moduleRolesEdit);
         }
         setSuccess('Usuario actualizado exitosamente');
       } else {
-        const createdUser = await usersService.create(formData);
+        const createData: CreateUserRequest = {
+          username: formData.username,
+          email: formData.email,
+          password: formData.password,
+          nombres: formData.nombres,
+          apellidos: formData.apellidos,
+          is_super_usuario: formData.is_super_usuario,
+          activo: formData.activo,
+        };
+        const createdUser = await usersService.create(createData);
         if (showModuleRolesSection && Object.keys(moduleRolesEdit).length > 0) {
           await userModuleRolesService.setForUser(createdUser.id, moduleRolesEdit);
         }
@@ -263,16 +263,15 @@ function UsuariosPageContent() {
           {/* Filtros */}
           <div className="app-filters-panel">
             <div className="app-filters-field">
-              <label className="app-filters-label">Rol</label>
+              <label className="app-filters-label">Tipo de usuario</label>
               <select
-                value={filterRoleId === '' ? '' : filterRoleId}
-                onChange={(e) => setFilterRoleId(e.target.value === '' ? '' : Number(e.target.value))}
+                value={filterTipoUsuario}
+                onChange={(e) => setFilterTipoUsuario((e.target.value || '') as '' | 'super' | 'estandar')}
                 className="app-filters-select"
               >
                 <option value="">Todos</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>{r.nombre}</option>
-                ))}
+                <option value="estandar">Usuario estándar</option>
+                <option value="super">Super Usuario</option>
               </select>
             </div>
             <div className="app-filters-field">
@@ -323,7 +322,7 @@ function UsuariosPageContent() {
                     Nombre Completo
                   </th>
                   <th className="border border-gray-300 px-4 py-3 text-left">
-                    Rol
+                    Tipo
                   </th>
                   <th className="border border-gray-300 px-4 py-3 text-left">
                     Estado
@@ -346,8 +345,12 @@ function UsuariosPageContent() {
                       {user.nombres} {user.apellidos}
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
-                      <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm">
-                        {user.role.nombre}
+                      <span className={`px-2 py-1 rounded text-sm ${
+                        user.isSuperUsuario || user.role?.tipo === 'SUPER_USUARIO'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-blue-100 text-blue-800'
+                      }`}>
+                        {user.isSuperUsuario || user.role?.tipo === 'SUPER_USUARIO' ? 'Super Usuario' : 'Usuario estándar'}
                       </span>
                     </td>
                     <td className="border border-gray-300 px-4 py-3">
@@ -413,8 +416,10 @@ function UsuariosPageContent() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-200">
-                  <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
-                    {user.role.nombre}
+                  <span className={`px-2 py-1 rounded text-xs ${
+                    user.isSuperUsuario || user.role?.tipo === 'SUPER_USUARIO' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+                  }`}>
+                    {user.isSuperUsuario || user.role?.tipo === 'SUPER_USUARIO' ? 'Super Usuario' : 'Usuario estándar'}
                   </span>
                   <div className="app-actions-cell justify-end">
                     {puedeCrearEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />}
@@ -547,40 +552,23 @@ function UsuariosPageContent() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">
-                  Teléfono
-                </label>
-                <input
-                  type="text"
-                  value={formData.telefono}
-                  onChange={(e) =>
-                    setFormData({ ...formData, telefono: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border rounded-lg"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  Rol *
-                </label>
-                <select
-                  value={formData.roleId}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      roleId: parseInt(e.target.value),
-                    })
-                  }
-                  required
-                  className="w-full px-4 py-2 border rounded-lg"
-                >
-                  {roles.map((role) => (
-                    <option key={role.id} value={role.id}>
-                      {role.nombre}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="is_super_usuario"
+                    checked={formData.is_super_usuario === true}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        is_super_usuario: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="is_super_usuario" className="text-sm font-medium text-gray-800">
+                    Es Super Usuario
+                  </label>
+                </div>
               </div>
 
               {showModuleRolesSection && (
