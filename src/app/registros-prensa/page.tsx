@@ -21,6 +21,7 @@ import { diviDepartamentosService } from '@/services/divi-departamentos.service'
 import { diviMunicipiosService } from '@/services/divi-municipios.service';
 import { DiviDepartamento } from '@/types/divi-departamento';
 import { DiviMunicipio } from '@/types/divi-municipio';
+import { formatFechaDiaMesAnio } from '@/utils/format';
 
 const today = () => new Date().toISOString().split('T')[0];
 
@@ -285,6 +286,7 @@ function RegistrosPrensaPageContent() {
   }, [deleteConfirmId, loadData]);
 
   const puedeEditar = canAccessModule('REGISTROS_MEDIOS', 'AGENTE');
+  const puedeEliminar = canAccessModule('REGISTROS_MEDIOS', 'ADMIN');
 
   if (loading) {
     return (
@@ -413,13 +415,13 @@ function RegistrosPrensaPageContent() {
                   <th className="border border-gray-300 px-4 py-3 text-left">Medio</th>
                   <th className="border border-gray-300 px-4 py-3 text-left">Titular</th>
                   <th className="border border-gray-300 px-4 py-3 text-left">Director regional</th>
-                  {puedeEditar && <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>}
+                  {(puedeEditar || puedeEliminar) && <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>}
                 </tr>
               </thead>
               <tbody>
                 {paginatedItems.length === 0 ? (
                   <tr>
-                    <td colSpan={puedeEditar ? 10 : 9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                    <td colSpan={puedeEditar || puedeEliminar ? 10 : 9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
                       No hay registros. {puedeEditar && 'Use "Nuevo registro" para agregar uno.'}
                     </td>
                   </tr>
@@ -427,7 +429,7 @@ function RegistrosPrensaPageContent() {
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="border border-gray-300 px-4 py-3 text-gray-600 whitespace-nowrap text-sm">
-                        {item.fecha ? new Date(item.fecha).toLocaleDateString('es-CO') : '-'}
+                        {item.fecha ? formatFechaDiaMesAnio(String(item.fecha)) : '-'}
                       </td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">{(item.nombreDepartamento ?? nombreDepartamento(item.departamento)) || '-'}</td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">{(item.nombreMunicipio ?? item.municipio) || '-'}</td>
@@ -437,11 +439,11 @@ function RegistrosPrensaPageContent() {
                       <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm max-w-[120px] min-w-0">{item.medio || '-'}</td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm max-w-[150px] min-w-0" title={item.titular ?? ''}>{(item.titular ?? '') || '-'}</td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm max-w-[120px] min-w-0">{item.directorRegional || '-'}</td>
-                      {puedeEditar && (
+                      {(puedeEditar || puedeEliminar) && (
                         <td className="border border-gray-300 px-4 py-3">
                           <div className="app-actions-cell">
-                            <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
-                            <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                            {puedeEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />}
+                            {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />}
                           </div>
                         </td>
                       )}
@@ -470,7 +472,7 @@ function RegistrosPrensaPageContent() {
                 <div key={item.id} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                   <div className="flex justify-between items-start mb-2">
                     <span className="font-semibold text-gray-800">{item.nombreMedio || 'Sin nombre'}</span>
-                    <span className="text-sm text-gray-600">{item.fecha ? new Date(item.fecha).toLocaleDateString('es-CO') : '-'}</span>
+                    <span className="text-sm text-gray-600">{item.fecha ? formatFechaDiaMesAnio(String(item.fecha)) : '-'}</span>
                   </div>
                   <p className="text-sm text-gray-600"><span className="font-medium">Departamento:</span> {nombreDepartamento(item.departamento) || '-'}</p>
                   <p className="text-sm text-gray-600"><span className="font-medium">Municipio:</span> {(item.nombreMunicipio ?? item.municipio) || '-'}</p>
@@ -478,10 +480,10 @@ function RegistrosPrensaPageContent() {
                   <p className="text-sm text-gray-600"><span className="font-medium">CITREP:</span> {String(item.citrep) === 'true' ? 'Sí' : 'No'}</p>
                   {item.titular && <p className="text-sm text-gray-600 truncate"><span className="font-medium">Titular:</span> {item.titular}</p>}
                   {item.directorRegional && <p className="text-sm text-gray-600"><span className="font-medium">Director regional:</span> {item.directorRegional}</p>}
-                  {puedeEditar && (
+                  {(puedeEditar || puedeEliminar) && (
                     <div className="app-actions-cell justify-end pt-3 border-t border-gray-200 mt-3">
-                      <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
-                      <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                      {puedeEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />}
+                      {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />}
                     </div>
                   )}
                 </div>

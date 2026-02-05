@@ -92,6 +92,7 @@ function ActividadesContent() {
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   const puedeCrear = canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE');
+  const puedeEliminar = canAccessModule('CRONOGRAMA_INTERNO', 'ADMIN');
 
   const loadData = useCallback(async () => {
     try {
@@ -403,7 +404,7 @@ function ActividadesContent() {
                       <th className="border border-gray-300 px-4 py-3 text-left">Fin</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Estado plazo</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Estado ejecución</th>
-                      {puedeCrear && <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>}
+                      {(puedeCrear || puedeEliminar) && <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>}
                       <th className="border border-gray-300 px-4 py-3 text-left">Reportar avance</th>
                     </tr>
                   </thead>
@@ -420,14 +421,16 @@ function ActividadesContent() {
                         <td className="border border-gray-300 px-4 py-3 text-gray-600 whitespace-nowrap">{(a.fechaFin && formatFechaDiaMesAnio(String(a.fechaFin))) || '-'}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.estadoActividadPlazo}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.estadoActividadEjecucion}</td>
-                        {puedeCrear && (
+                        {(puedeCrear || puedeEliminar) && (
                           <td className="border border-gray-300 px-4 py-3">
                             <div className="app-actions-cell">
-                              <ActionIconButton
-                                variant="edit"
-                                onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
-                              />
-                              <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />
+                              {puedeCrear && (
+                                <ActionIconButton
+                                  variant="edit"
+                                  onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
+                                />
+                              )}
+                              {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />}
                             </div>
                           </td>
                         )}
@@ -482,13 +485,15 @@ function ActividadesContent() {
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadPlazo}</span>
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadEjecucion}</span>
                   </div>
-                  {puedeCrear && (
+                  {(puedeCrear || puedeEliminar) && (
                     <div className="app-actions-cell justify-end gap-2 pt-3 border-t border-gray-200">
-                      <ActionIconButton
-                        variant="edit"
-                        onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
-                      />
-                      <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />
+                      {puedeCrear && (
+                        <ActionIconButton
+                          variant="edit"
+                          onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
+                        />
+                      )}
+                      {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />}
                       <span className="text-xs text-gray-500 tabular-nums">
                         {a.cantidadReportes != null ? a.cantidadReportes : 0} {a.cantidadReportes === 1 ? 'reporte' : 'reportes'}
                       </span>

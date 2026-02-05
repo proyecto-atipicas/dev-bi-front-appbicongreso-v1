@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { useAuth } from '@/contexts/AuthContext';
 import { kpisService } from '@/services/kpis.service';
 import { usersService } from '@/services/users.service';
 import { KPI, CreateKPIRequest, UpdateKPIRequest } from '@/types/kpi';
@@ -18,6 +19,8 @@ import ActionIconButton from '@/components/ActionIconButton';
 const ITEMS_PER_PAGE = 10;
 
 function KPIsPageContent() {
+  const { canAccessModule } = useAuth();
+  const puedeEliminar = canAccessModule('KPIS', 'ADMIN');
   const [kpis, setKpis] = useState<KPI[]>([]);
   const [components, setComponents] = useState<Component[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -387,7 +390,7 @@ function KPIsPageContent() {
                           onClick={() => handleToggleActive(kpi.id)}
                           active={kpi.activo}
                         />
-                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(kpi.id)} />
+                        {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(kpi.id)} />}
                       </div>
                     </td>
                   </tr>
@@ -438,7 +441,7 @@ function KPIsPageContent() {
                       onClick={() => handleToggleActive(kpi.id)}
                       active={kpi.activo}
                     />
-                    <ActionIconButton variant="delete" onClick={() => handleDeleteClick(kpi.id)} />
+                    {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(kpi.id)} />}
                   </div>
                 </div>
               </div>
