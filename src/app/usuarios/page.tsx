@@ -13,8 +13,15 @@ import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 import AccesoPorModulos from '@/components/AccesoPorModulos';
+import { formatDateTime } from '@/utils/format';
 
 const ITEMS_PER_PAGE = 10;
+
+function formatUltimoInicioSesion(value: string | null | undefined): string {
+  if (!value) return '—';
+  const formatted = formatDateTime(value);
+  return formatted || '—';
+}
 
 function UsuariosPageContent() {
   const { canAccessModule } = useAuth();
@@ -328,6 +335,9 @@ function UsuariosPageContent() {
                     Estado
                   </th>
                   <th className="border border-gray-300 px-4 py-3 text-left">
+                    Último inicio de sesión
+                  </th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">
                     Acciones
                   </th>
                 </tr>
@@ -364,15 +374,20 @@ function UsuariosPageContent() {
                         {user.activo ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
+                    <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">
+                      {formatUltimoInicioSesion(user.ultimoInicioSesion ?? null)}
+                    </td>
                     <td className="border border-gray-300 px-4 py-3">
                       <div className="app-actions-cell">
-                        <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />
-                        <ActionIconButton
-                          variant="toggle"
-                          onClick={() => handleToggleActive(user.id)}
-                          active={user.activo}
-                        />
-                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(user.id)} />
+                        {puedeCrearEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(user)} />}
+                        {puedeGestionarRolesPorModulo && (
+                          <ActionIconButton
+                            variant="toggle"
+                            onClick={() => handleToggleActive(user.id)}
+                            active={user.activo}
+                          />
+                        )}
+                        {puedeGestionarRolesPorModulo && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(user.id)} />}
                       </div>
                     </td>
                   </tr>
@@ -404,6 +419,9 @@ function UsuariosPageContent() {
                     </h3>
                     <p className="text-sm text-gray-600">@{user.username}</p>
                     <p className="text-xs text-gray-500 mt-1">{user.email}</p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Último acceso: {formatUltimoInicioSesion(user.ultimoInicioSesion ?? null)}
+                    </p>
                   </div>
                   <span
                     className={`px-2 py-1 rounded text-xs ${

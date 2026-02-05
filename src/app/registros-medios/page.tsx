@@ -14,6 +14,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
+import { formatFechaDiaMesAnio } from '@/utils/format';
 import { useAuth } from '@/contexts/AuthContext';
 import { usersService } from '@/services/users.service';
 import { User } from '@/types/auth';
@@ -38,6 +39,7 @@ function RegistrosMediosPageContent() {
   const { canAccessModule, user, isSuperUser } = useAuth();
   const nombreQuienReporta = user ? nombreCompletoUsuario(user) : '';
   const puedeSeleccionarDirector = isSuperUser || canAccessModule('REGISTROS_MEDIOS', 'ADMIN');
+  const puedeEliminar = canAccessModule('REGISTROS_MEDIOS', 'ADMIN');
 
   const [items, setItems] = useState<RegistroMedio[]>([]);
   const [totalItems, setTotalItems] = useState(0);
@@ -269,13 +271,13 @@ function RegistrosMediosPageContent() {
                   <th className="border border-gray-300 px-3 py-2 text-left text-sm">Medio</th>
                   <th className="border border-gray-300 px-3 py-2 text-left text-sm">Titular</th>
                   <th className="border border-gray-300 px-3 py-2 text-left text-sm">Director regional</th>
-                  {puedeEditar && <th className="border border-gray-300 px-3 py-2 text-left text-sm">Acciones</th>}
+                  {(puedeEditar || puedeEliminar) && <th className="border border-gray-300 px-3 py-2 text-left text-sm">Acciones</th>}
                 </tr>
               </thead>
               <tbody>
                 {paginatedItems.length === 0 ? (
                   <tr>
-                    <td colSpan={puedeEditar ? 10 : 9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                    <td colSpan={puedeEditar || puedeEliminar ? 10 : 9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
                       No hay registros. {puedeEditar && 'Use "Nuevo registro" para agregar uno.'}
                     </td>
                   </tr>
@@ -283,7 +285,7 @@ function RegistrosMediosPageContent() {
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 whitespace-nowrap text-sm">
-                        {item.fecha ? new Date(item.fecha).toLocaleDateString('es-CO') : '-'}
+                        {item.fecha ? formatFechaDiaMesAnio(String(item.fecha)) : '-'}
                       </td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{(item.nombreDepartamento ?? nombreDepartamento(item.departamento)) || '-'}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{(item.nombreMunicipio ?? item.municipio) || '-'}</td>
@@ -293,11 +295,11 @@ function RegistrosMediosPageContent() {
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] truncate">{item.medio || '-'}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[150px] truncate" title={item.titular ?? ''}>{(item.titular ?? '') || '-'}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] truncate">{item.directorRegional || '-'}</td>
-                      {puedeEditar && (
+                      {(puedeEditar || puedeEliminar) && (
                         <td className="border border-gray-300 px-3 py-2">
                           <div className="app-actions-cell">
-                            <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
-                            <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                            {puedeEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />}
+                            {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />}
                           </div>
                         </td>
                       )}
@@ -326,7 +328,7 @@ function RegistrosMediosPageContent() {
                 <div key={item.id} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                   <div className="flex justify-between items-start mb-2">
                     <span className="font-semibold text-gray-800">{item.nombreMedio || 'Sin nombre'}</span>
-                    <span className="text-sm text-gray-600">{item.fecha ? new Date(item.fecha).toLocaleDateString('es-CO') : '-'}</span>
+                    <span className="text-sm text-gray-600">{item.fecha ? formatFechaDiaMesAnio(String(item.fecha)) : '-'}</span>
                   </div>
                   <p className="text-sm text-gray-600"><span className="font-medium">Departamento:</span> {nombreDepartamento(item.departamento) || '-'}</p>
                   <p className="text-sm text-gray-600"><span className="font-medium">Municipio:</span> {(item.nombreMunicipio ?? item.municipio) || '-'}</p>
@@ -334,10 +336,10 @@ function RegistrosMediosPageContent() {
                   <p className="text-sm text-gray-600"><span className="font-medium">CITREP:</span> {String(item.citrep) === 'true' ? 'Sí' : 'No'}</p>
                   {item.titular && <p className="text-sm text-gray-600 truncate"><span className="font-medium">Titular:</span> {item.titular}</p>}
                   {item.directorRegional && <p className="text-sm text-gray-600"><span className="font-medium">Director regional:</span> {item.directorRegional}</p>}
-                  {puedeEditar && (
+                  {(puedeEditar || puedeEliminar) && (
                     <div className="app-actions-cell justify-end pt-3 border-t border-gray-200 mt-3">
-                      <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
-                      <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                      {puedeEditar && <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />}
+                      {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />}
                     </div>
                   )}
                 </div>

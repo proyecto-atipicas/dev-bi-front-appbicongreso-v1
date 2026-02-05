@@ -8,7 +8,7 @@ import { kpisService } from '@/services/kpis.service';
 import { reportesKPIsService } from '@/services/reportes-kpis.service';
 import { KPI } from '@/types/kpi';
 import { ReporteKPI, CreateReporteKPIRequest, UpdateReporteKPIRequest, EstadisticasKPI } from '@/types/reporte-kpi';
-import { formatFechaDiaMesAnio, fechaToInputValue } from '@/utils/format';
+import { formatFechaDiaMesAnio, formatDateTime, fechaToInputValue } from '@/utils/format';
 import { FiArrowLeft, FiBarChart2, FiTrendingUp, FiTrendingDown, FiPlus, FiSave, FiX, FiInfo, FiEdit2, FiTrash2, FiEye } from 'react-icons/fi';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -733,28 +733,32 @@ function DetalleKPIContent() {
                     <div className="col-span-2">
                       <p className="text-gray-500 mb-1">Fecha de Creación</p>
                       <p className="text-sm text-gray-600">
-                        {new Date(selectedReporte.createdAt).toLocaleString('es-ES')}
+                        {formatDateTime(selectedReporte.createdAt)}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {puedeCrearReportes && (
+                {(puedeCrearReportes || isAdmin) && (
                   <div className="flex gap-3 pt-4 border-t border-gray-200">
-                    <button
-                      onClick={handleEdit}
-                      className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-                    >
-                      <FiEdit2 size={18} />
-                      Editar
-                    </button>
-                    <button
-                      onClick={handleDeleteReporteClick}
-                      className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
-                    >
-                      <FiTrash2 size={18} />
-                      Eliminar
-                    </button>
+                    {puedeCrearReportes && (
+                      <button
+                        onClick={handleEdit}
+                        className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <FiEdit2 size={18} />
+                        Editar
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        onClick={handleDeleteReporteClick}
+                        className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <FiTrash2 size={18} />
+                        Eliminar
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

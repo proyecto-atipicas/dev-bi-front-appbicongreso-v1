@@ -24,6 +24,8 @@ export interface User {
   moduleRoles?: ModuleRolesMap;
   createdAt?: string;
   updatedAt?: string;
+  /** Última fecha y hora de inicio de sesión (actualizado en cada login). */
+  ultimoInicioSesion?: string | null;
 }
 
 export interface Role {

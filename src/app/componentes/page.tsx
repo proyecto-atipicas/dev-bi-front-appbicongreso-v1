@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { useAuth } from '@/contexts/AuthContext';
 import { componentsService } from '@/services/components.service';
 import { Component, ComponentType, CreateComponentRequest, UpdateComponentRequest } from '@/types/component';
 import { FiEdit, FiX, FiSave, FiFolderPlus } from 'react-icons/fi';
@@ -14,6 +15,8 @@ import ActionIconButton from '@/components/ActionIconButton';
 const ITEMS_PER_PAGE = 10;
 
 function ComponentesPageContent() {
+  const { canAccessModule } = useAuth();
+  const puedeEliminar = canAccessModule('COMPONENTES', 'ADMIN');
   const [components, setComponents] = useState<Component[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -232,7 +235,7 @@ function ComponentesPageContent() {
                           onClick={() => handleToggleActive(component.id)}
                           active={component.activo}
                         />
-                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(component.id)} />
+                        {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(component.id)} />}
                       </div>
                     </td>
                   </tr>
@@ -296,7 +299,7 @@ function ComponentesPageContent() {
                     onClick={() => handleToggleActive(component.id)}
                     active={component.activo}
                   />
-                  <ActionIconButton variant="delete" onClick={() => handleDeleteClick(component.id)} />
+                  {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(component.id)} />}
                 </div>
               </div>
             ))}

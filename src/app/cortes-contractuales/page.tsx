@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { useAuth } from '@/contexts/AuthContext';
 import { cortesContractualesService } from '@/services/cortes-contractuales.service';
 import {
   CorteContractual,
@@ -14,10 +15,13 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
+import { formatFechaDiaMesAnio } from '@/utils/format';
 
 const ITEMS_PER_PAGE = 10;
 
 function CortesContractualesPageContent() {
+  const { canAccessModule } = useAuth();
+  const puedeEliminar = canAccessModule('CORTES_CONTRACTUALES', 'ADMIN');
   const [items, setItems] = useState<CorteContractual[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -181,7 +185,7 @@ function CortesContractualesPageContent() {
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="border border-gray-300 px-4 py-3 font-medium">{item.nombre}</td>
                     <td className="border border-gray-300 px-4 py-3 text-gray-600">
-                      {item.fechaCorte ? new Date(item.fechaCorte).toLocaleDateString('es-CO') : '-'}
+                      {item.fechaCorte ? formatFechaDiaMesAnio(String(item.fechaCorte)) : '-'}
                     </td>
                     <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.descripcion || '-'}</td>
                     <td className="border border-gray-300 px-4 py-3">
@@ -201,7 +205,7 @@ function CortesContractualesPageContent() {
                           onClick={() => handleToggleActive(item.id)}
                           active={item.activo}
                         />
-                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                        {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />}
                       </div>
                     </td>
                   </tr>
@@ -234,7 +238,7 @@ function CortesContractualesPageContent() {
                 </div>
                 {item.fechaCorte && (
                   <p className="text-sm text-gray-600 mb-1">
-                    Fecha del corte: {new Date(item.fechaCorte).toLocaleDateString('es-CO')}
+                    Fecha del corte: {formatFechaDiaMesAnio(String(item.fechaCorte))}
                   </p>
                 )}
                 {item.descripcion && <p className="text-sm text-gray-600 mb-3">{item.descripcion}</p>}
@@ -245,7 +249,7 @@ function CortesContractualesPageContent() {
                     onClick={() => handleToggleActive(item.id)}
                     active={item.activo}
                   />
-                  <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                  {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />}
                 </div>
               </div>
             ))}

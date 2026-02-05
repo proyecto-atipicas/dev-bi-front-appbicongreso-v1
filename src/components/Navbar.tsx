@@ -80,21 +80,30 @@ export default function Navbar() {
 
   // Estructura de navegación por módulo: cada ítem requiere acceso CONSULTA al módulo
   const navStructure: NavItem[] = [
-    // Administración: visible si tiene acceso a alguno de estos módulos
+    // Administración: visible si tiene acceso a alguno de estos módulos (sin KPIs, agrupado aparte)
     {
       id: 'admin',
       label: 'Administración',
       icon: FiSettings,
-      moduleCodes: ['USUARIOS', 'ROLES', 'COMPONENTES', 'CORTES_CONTRACTUALES', 'KPIS'],
+      moduleCodes: ['USUARIOS', 'ROLES', 'COMPONENTES', 'CORTES_CONTRACTUALES'],
       children: [
         { href: '/usuarios', label: 'Usuarios', icon: FiUsers, moduleCode: 'USUARIOS' },
         { href: '/roles', label: 'Roles', icon: FiShield, moduleCode: 'ROLES' },
         { href: '/componentes', label: 'Componentes', icon: FiLayers, moduleCode: 'COMPONENTES' },
         { href: '/cortes-contractuales', label: 'Cortes contractuales', icon: FiFileText, moduleCode: 'CORTES_CONTRACTUALES' },
-        { href: '/kpis', label: 'KPIs', icon: FiBarChart2, moduleCode: 'KPIS' },
       ],
     },
-    { id: 'reportes', href: '/reportes', label: 'Seguimiento KPIs', icon: FiBarChart2, moduleCode: 'SEGUIMIENTO_KPIS' },
+    // KPIs y Seguimiento KPIs en un solo módulo agrupado
+    {
+      id: 'kpis',
+      label: 'KPIs',
+      icon: FiBarChart2,
+      moduleCodes: ['KPIS', 'SEGUIMIENTO_KPIS'],
+      children: [
+        { href: '/kpis', label: 'Configuración KPIs', icon: FiBarChart2, moduleCode: 'KPIS' },
+        { href: '/reportes', label: 'Seguimiento KPIs', icon: FiTrendingUp, moduleCode: 'SEGUIMIENTO_KPIS' },
+      ],
+    },
     {
       id: 'cronograma',
       label: 'Cronograma interno',
@@ -123,6 +132,7 @@ export default function Navbar() {
       children: [
         { href: '/registros-prensa', label: 'Aparición en medios', icon: FiRadio, moduleCode: 'REGISTROS_MEDIOS' },
         { href: '/aparicion-medios/director-prensa', label: 'Director prensa', icon: FiUser, moduleCode: 'REGISTROS_MEDIOS' },
+        { href: '/aparicion-medios/seguimiento-prensa', label: 'Seguimiento prensa', icon: FiFileText, moduleCode: 'REGISTROS_MEDIOS' },
       ],
     },
   ];
