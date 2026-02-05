@@ -115,7 +115,16 @@ export default function Navbar() {
         { href: '/cronograma-cliente/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_CLIENTE' },
       ],
     },
-    { id: 'prensa', href: '/registros-prensa', label: 'Prensa', icon: FiRadio, moduleCode: 'REGISTROS_MEDIOS' },
+    {
+      id: 'prensa',
+      label: 'Prensa',
+      icon: FiRadio,
+      moduleCodes: ['REGISTROS_MEDIOS'],
+      children: [
+        { href: '/registros-prensa', label: 'Aparición en medios', icon: FiRadio, moduleCode: 'REGISTROS_MEDIOS' },
+        { href: '/aparicion-medios/director-prensa', label: 'Director prensa', icon: FiUser, moduleCode: 'REGISTROS_MEDIOS' },
+      ],
+    },
   ];
 
   const visibleNavItems = navStructure.filter((item) => {
