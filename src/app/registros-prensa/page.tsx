@@ -8,7 +8,7 @@ import {
   CreateRegistroPrensaRequest,
   UpdateRegistroPrensaRequest,
 } from '@/types/registro-prensa';
-import { FiX, FiSave, FiRadio } from 'react-icons/fi';
+import { FiX, FiSave, FiRadio, FiEdit } from 'react-icons/fi';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -295,11 +295,11 @@ function RegistrosPrensaPageContent() {
   }
 
   return (
-    <div role="main" className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
+    <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
       <div className="container mx-auto">
         <div className="app-page-card">
           <div className="app-page-header">
-            <h1 className="app-page-title">Prensa</h1>
+            <h1 className="app-page-title">Aparición en medios</h1>
             {puedeEditar && (
               <button
                 type="button"
@@ -404,16 +404,16 @@ function RegistrosPrensaPageContent() {
             <table className="w-full border-collapse min-w-[900px] app-table">
               <thead>
                 <tr className="bg-gray-50">
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Fecha</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Departamento</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Municipio</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Nombre de medio</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Tipo de medio</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">CITREP</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Medio</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Titular</th>
-                  <th className="border border-gray-300 px-3 py-2 text-left text-sm">Director regional</th>
-                  {puedeEditar && <th className="border border-gray-300 px-3 py-2 text-left text-sm">Acciones</th>}
+                  <th className="border border-gray-300 px-4 py-3 text-left">Fecha</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Departamento</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Municipio</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Nombre de medio</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Tipo de medio</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">CITREP</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Medio</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Titular</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Director regional</th>
+                  {puedeEditar && <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>}
                 </tr>
               </thead>
               <tbody>
@@ -426,19 +426,19 @@ function RegistrosPrensaPageContent() {
                 ) : (
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50">
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 whitespace-nowrap text-sm">
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 whitespace-nowrap text-sm">
                         {item.fecha ? new Date(item.fecha).toLocaleDateString('es-CO') : '-'}
                       </td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{(item.nombreDepartamento ?? nombreDepartamento(item.departamento)) || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{(item.nombreMunicipio ?? item.municipio) || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 font-medium text-gray-800 text-sm max-w-[180px] min-w-0" title={item.nombreMedio}>{item.nombreMedio || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{item.tipoMedio || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm">{String(item.citrep) === 'true' ? 'Sí' : 'No'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] min-w-0">{item.medio || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[150px] min-w-0" title={item.titular ?? ''}>{(item.titular ?? '') || '-'}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-sm max-w-[120px] min-w-0">{item.directorRegional || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">{(item.nombreDepartamento ?? nombreDepartamento(item.departamento)) || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">{(item.nombreMunicipio ?? item.municipio) || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 font-medium text-gray-800 text-sm max-w-[180px] min-w-0" title={item.nombreMedio}>{item.nombreMedio || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">{item.tipoMedio || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm">{String(item.citrep) === 'true' ? 'Sí' : 'No'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm max-w-[120px] min-w-0">{item.medio || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm max-w-[150px] min-w-0" title={item.titular ?? ''}>{(item.titular ?? '') || '-'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600 text-sm max-w-[120px] min-w-0">{item.directorRegional || '-'}</td>
                       {puedeEditar && (
-                        <td className="border border-gray-300 px-3 py-2">
+                        <td className="border border-gray-300 px-4 py-3">
                           <div className="app-actions-cell">
                             <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
                             <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
@@ -500,117 +500,131 @@ function RegistrosPrensaPageContent() {
         </div>
       </div>
 
-      {/* Modal crear/editar */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-4 sm:p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <FiRadio size={24} />
-                {editingItem ? 'Editar registro de prensa' : 'Nuevo registro de prensa'}
-              </h2>
-              <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600" title="Cerrar"><FiX size={24} /></button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Fecha *</label>
-                  <input type="date" required value={formData.fecha} onChange={(e) => setFormData({ ...formData, fecha: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Departamento *</label>
-                  <select required value={formData.departamento ?? ''} onChange={(e) => setFormData((prev) => ({ ...prev, departamento: e.target.value, municipio: '' }))} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                    <option value="">Seleccione departamento...</option>
-                    {departamentos.map((d) => (
-                      <option key={d.codigoDepartamento} value={d.codigoDepartamento}>{d.nombre}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Municipio *</label>
-                  <select required value={formData.municipio ?? ''} onChange={(e) => setFormData({ ...formData, municipio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" disabled={!formData.departamento?.trim()}>
-                    <option value="">{formData.departamento?.trim() ? 'Seleccione municipio...' : 'Seleccione primero un departamento'}</option>
-                    {(Array.isArray(municipios) ? municipios : []).map((m) => (
-                      <option key={m.codigoMunicipio} value={m.codigoMunicipio}>{m.desMunicipio ?? m.codigoMunicipio}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Nombre de medio *</label>
-                  <input type="text" required value={formData.nombreMedio ?? ''} onChange={(e) => setFormData({ ...formData, nombreMedio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Nombre del medio" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Tipo de medio *</label>
-                  <select required value={formData.tipoMedio ?? ''} onChange={(e) => setFormData({ ...formData, tipoMedio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                    <option value="">Seleccione tipo de medio...</option>
-                    {OPCIONES_TIPO_MEDIO.map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="citrep" checked={formData.citrep === 'true'} onChange={(e) => setFormData({ ...formData, citrep: e.target.checked ? 'true' : 'false' })} className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-                  <label htmlFor="citrep" className="text-sm font-medium text-gray-700">CITREP</label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Medio</label>
-                  <select value={formData.medio ?? ''} onChange={(e) => setFormData({ ...formData, medio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                    <option value="">Seleccione...</option>
-                    {OPCIONES_MEDIO.map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Director regional (quien reporta)</label>
-                  {puedeSeleccionarDirector ? (
-                    <select
-                      value={formData.usuarioReportaId ?? ''}
-                      onChange={(e) => setFormData({ ...formData, usuarioReportaId: e.target.value ? Number(e.target.value) : undefined })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    >
-                      <option value="">Seleccione usuario...</option>
-                      {usuarios.filter((u) => u.activo !== false).map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {nombreCompletoUsuario(u)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      readOnly
-                      value={nombreQuienReporta}
-                      title="Solo lectura: usted es quien reporta"
-                      aria-readonly="true"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
-                    />
-                  )}
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Titular</label>
-                <input type="text" value={formData.titular ?? ''} onChange={(e) => setFormData({ ...formData, titular: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Titular" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Evidencia</label>
-                <input type="text" value={formData.evidencia ?? ''} onChange={(e) => setFormData({ ...formData, evidencia: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="URL o texto de evidencia" />
-              </div>
-              <div className="flex gap-4 pt-4">
-                <button type="submit" className="flex-1 app-btn-primary flex items-center justify-center gap-2">
-                  <FiSave size={18} />
-                  {editingItem ? 'Actualizar' : 'Crear'}
-                </button>
-                <button type="button" onClick={handleCloseModal} className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2">
-                  <FiX size={18} />
-                  Cancelar
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showModal}
+        onClose={handleCloseModal}
+        title={
+          editingItem ? (
+            <>
+              <FiEdit size={24} />
+              Editar registro de prensa
+            </>
+          ) : (
+            <>
+              <FiRadio size={24} />
+              Nuevo registro de prensa
+            </>
+          )
+        }
+        size="lg"
+        footer={
+          <div className="flex gap-4 w-full">
+            <button
+              type="submit"
+              form="form-registro-prensa"
+              className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+            >
+              <FiSave size={18} />
+              {editingItem ? 'Actualizar' : 'Crear'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+            >
+              <FiX size={18} />
+              Cancelar
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form id="form-registro-prensa" onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Fecha *</label>
+              <input type="date" required value={formData.fecha} onChange={(e) => setFormData({ ...formData, fecha: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Departamento *</label>
+              <select required value={formData.departamento ?? ''} onChange={(e) => setFormData((prev) => ({ ...prev, departamento: e.target.value, municipio: '' }))} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <option value="">Seleccione departamento...</option>
+                {departamentos.map((d) => (
+                  <option key={d.codigoDepartamento} value={d.codigoDepartamento}>{d.nombre}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Municipio *</label>
+              <select required value={formData.municipio ?? ''} onChange={(e) => setFormData({ ...formData, municipio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" disabled={!formData.departamento?.trim()}>
+                <option value="">{formData.departamento?.trim() ? 'Seleccione municipio...' : 'Seleccione primero un departamento'}</option>
+                {(Array.isArray(municipios) ? municipios : []).map((m) => (
+                  <option key={m.codigoMunicipio} value={m.codigoMunicipio}>{m.desMunicipio ?? m.codigoMunicipio}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Nombre de medio *</label>
+              <input type="text" required value={formData.nombreMedio ?? ''} onChange={(e) => setFormData({ ...formData, nombreMedio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Nombre del medio" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Tipo de medio *</label>
+              <select required value={formData.tipoMedio ?? ''} onChange={(e) => setFormData({ ...formData, tipoMedio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <option value="">Seleccione tipo de medio...</option>
+                {OPCIONES_TIPO_MEDIO.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="citrep" checked={formData.citrep === 'true'} onChange={(e) => setFormData({ ...formData, citrep: e.target.checked ? 'true' : 'false' })} className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+              <label htmlFor="citrep" className="text-sm font-medium text-gray-700">CITREP</label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Medio</label>
+              <select value={formData.medio ?? ''} onChange={(e) => setFormData({ ...formData, medio: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <option value="">Seleccione...</option>
+                {OPCIONES_MEDIO.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Director regional (quien reporta)</label>
+              {puedeSeleccionarDirector ? (
+                <select
+                  value={formData.usuarioReportaId ?? ''}
+                  onChange={(e) => setFormData({ ...formData, usuarioReportaId: e.target.value ? Number(e.target.value) : undefined })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Seleccione usuario...</option>
+                  {usuarios.filter((u) => u.activo !== false).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {nombreCompletoUsuario(u)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  readOnly
+                  value={nombreQuienReporta}
+                  title="Solo lectura: usted es quien reporta"
+                  aria-readonly="true"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
+                />
+              )}
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Titular</label>
+            <input type="text" value={formData.titular ?? ''} onChange={(e) => setFormData({ ...formData, titular: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Titular" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Evidencia</label>
+            <input type="text" value={formData.evidencia ?? ''} onChange={(e) => setFormData({ ...formData, evidencia: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="URL o texto de evidencia" />
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={deleteConfirmId != null}
@@ -623,7 +637,7 @@ function RegistrosPrensaPageContent() {
         variant="danger"
         loading={deleteLoading}
       />
-    </div>
+    </main>
   );
 }
 
