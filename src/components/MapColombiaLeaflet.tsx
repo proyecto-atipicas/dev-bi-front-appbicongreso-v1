@@ -147,14 +147,12 @@ function MapWithLeaflet({
 }) {
   const [Leaflet, setLeaflet] = useState<{
     MapContainer: typeof import('react-leaflet').MapContainer;
-    TileLayer: typeof import('react-leaflet').TileLayer;
     GeoJSON: typeof import('react-leaflet').GeoJSON;
     useMap: typeof import('react-leaflet').useMap;
   } | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    // Fix Leaflet default icon in Next/webpack
     const L = require('leaflet');
     delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: string })._getIconUrl;
     L.Icon.Default.mergeOptions({
@@ -164,11 +162,10 @@ function MapWithLeaflet({
     });
     Promise.all([
       import('react-leaflet').then((m) => m.MapContainer),
-      import('react-leaflet').then((m) => m.TileLayer),
       import('react-leaflet').then((m) => m.GeoJSON),
       import('react-leaflet').then((m) => m.useMap),
-    ]).then(([MapContainer, TileLayer, GeoJSON, useMap]) => {
-      setLeaflet({ MapContainer, TileLayer, GeoJSON, useMap });
+    ]).then(([MapContainer, GeoJSON, useMap]) => {
+      setLeaflet({ MapContainer, GeoJSON, useMap });
     });
   }, []);
 
@@ -183,7 +180,7 @@ function MapWithLeaflet({
     );
   }
 
-  const { MapContainer, TileLayer, GeoJSON } = Leaflet;
+  const { MapContainer, GeoJSON } = Leaflet;
   const h = typeof height === 'number' ? `${height}px` : height;
 
   return (
@@ -191,13 +188,11 @@ function MapWithLeaflet({
       center={[4.57, -74.29]}
       zoom={5}
       className="w-full h-full rounded-lg z-0"
-      style={{ height: h, minHeight: h }}
+      style={{ height: h, minHeight: h, backgroundColor: '#f8fafc' }}
       scrollWheelZoom={true}
+      attributionControl={false}
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      {/* Solo croquis de Colombia (GeoJSON), sin capa base */}
       <GeoJSON
         key={JSON.stringify(geoJsonData)}
         data={geoJsonData as GeoJSON.GeoJsonObject}

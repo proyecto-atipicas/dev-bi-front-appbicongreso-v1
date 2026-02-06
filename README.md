@@ -1,5 +1,9 @@
 # Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project.
+
+## Convenciones y coherencia con el backend
+
+Nomenclatura de carpetas, rutas, servicios y tipos alineada con la arquitectura del proyecto: [../docs/CONVENCIONES-NOMBRES-Y-ARQUITECTURA.md](../docs/CONVENCIONES-NOMBRES-Y-ARQUITECTURA.md). Validación de roles por módulo: [../docs/VALIDACION-ROLES-PERMISOS.md](../docs/VALIDACION-ROLES-PERMISOS.md). Toda la documentación está en la carpeta **docs/** de la raíz del proyecto.
 
 # Getting Started
 TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:

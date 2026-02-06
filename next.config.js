@@ -4,7 +4,6 @@ const nextConfig = {
   output: 'standalone', // Necesario para Docker
   poweredByHeader: false, // Ocultar header X-Powered-By por seguridad
   compress: true, // Habilitar compresión
-  transpilePackages: ['frappe-gantt'],
   images: {
     domains: [],
     formats: ['image/avif', 'image/webp'],

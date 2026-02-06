@@ -135,6 +135,15 @@ export default function Navbar() {
         { href: '/aparicion-medios/seguimiento-prensa', label: 'Seguimiento prensa', icon: FiFileText, moduleCode: 'REGISTROS_MEDIOS' },
       ],
     },
+    {
+      id: 'th',
+      label: 'TH',
+      icon: FiUser,
+      moduleCodes: ['TH'],
+      children: [
+        { href: '/th', label: 'Registros', icon: FiUser, moduleCode: 'TH' },
+      ],
+    },
   ];
 
   const visibleNavItems = navStructure.filter((item) => {
