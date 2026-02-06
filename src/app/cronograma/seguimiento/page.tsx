@@ -171,8 +171,8 @@ function SeguimientoContent() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-80px)] bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-100 p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto max-w-7xl space-y-6">
+    <main className="app-main" role="main">
+      <div className="app-container space-y-6">
         {/* Fila 1: Título */}
         <header>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 flex items-center gap-3">

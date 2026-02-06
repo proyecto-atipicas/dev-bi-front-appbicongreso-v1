@@ -92,7 +92,7 @@ function HomePageContent() {
   ];
 
   return (
-    <main className="min-h-[calc(100vh-80px)]">
+    <main className="min-h-[calc(100vh-var(--app-nav-height))]" role="main">
       {/* Hero Section */}
       <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">

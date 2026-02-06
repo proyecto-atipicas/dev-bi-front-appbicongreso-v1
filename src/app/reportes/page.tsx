@@ -500,8 +500,8 @@ function ReportesPageContent() {
   TableRow.displayName = 'TableRow';
 
   return (
-    <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto max-w-7xl">
+    <main className="app-main" role="main">
+      <div className="app-container">
         <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
           {/* Contenido principal */}
           <div className="flex-1 transition-all duration-300 min-w-0">
