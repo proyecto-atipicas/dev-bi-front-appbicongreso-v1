@@ -11,6 +11,7 @@ import {
   FiChevronRight,
   FiMenu, 
   FiX,
+  FiHome,
   FiBarChart2,
   FiUsers,
   FiShield,
@@ -78,9 +79,10 @@ export default function Navbar() {
     return null;
   }
 
-  // Estructura de navegación por módulo: cada ítem requiere acceso CONSULTA al módulo
+  // Estructura de navegación: Inicio siempre visible; el resto por acceso al módulo
   const navStructure: NavItem[] = [
-    // Administración: visible si tiene acceso a alguno de estos módulos (sin KPIs, agrupado aparte)
+    { id: 'home', href: '/', label: 'Inicio', icon: FiHome, moduleCode: 'HOME' },
+    // Administración
     {
       id: 'admin',
       label: 'Administración',
@@ -154,9 +156,12 @@ export default function Navbar() {
   });
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/50 shadow-sm">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 lg:h-20">
+    <header 
+      className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm"
+      style={{ height: 'var(--app-nav-height)' }}
+    >
+      <div className="container mx-auto h-full px-4 sm:px-6 lg:px-8 max-w-[1600px]">
+        <div className="flex items-center justify-between h-full">
           {/* Logo */}
           <Link
             href="/"

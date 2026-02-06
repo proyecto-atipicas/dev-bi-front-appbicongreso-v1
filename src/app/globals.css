@@ -28,6 +28,11 @@
    ============================================ */
 
 :root {
+  /* Layout estándar */
+  --app-nav-height: 4rem; /* 64px - altura navbar para calc(100vh - var(--app-nav-height)) */
+  --app-container-max: 1280px;
+  --app-container-padding: 1rem;
+
   /* Colores Primarios - Azul Profesional */
   --color-primary: #2563eb;
   --color-primary-dark: #1e40af;
@@ -86,6 +91,31 @@
 /* ============================================
    SISTEMA DE UI HOMOGÉNEO - Títulos, botones, acciones
    ============================================ */
+
+/* ============================================
+   CONTENEDOR PRINCIPAL DE PÁGINAS (estándar)
+   ============================================ */
+.app-main {
+  min-height: calc(100vh - var(--app-nav-height));
+  padding: var(--app-container-padding);
+  background: linear-gradient(to bottom right, #f1f5f9, #e2e8f0);
+}
+@media (min-width: 640px) {
+  .app-main {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .app-main {
+    padding: 2rem;
+  }
+}
+.app-main .app-container {
+  width: 100%;
+  max-width: var(--app-container-max);
+  margin-left: auto;
+  margin-right: auto;
+}
 
 /* Título de página (h1) */
 .app-page-title {

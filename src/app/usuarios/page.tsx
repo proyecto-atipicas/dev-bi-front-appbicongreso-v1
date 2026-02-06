@@ -13,6 +13,7 @@ import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 import AccesoPorModulos from '@/components/AccesoPorModulos';
+import PageLayout from '@/components/PageLayout';
 import { formatDateTime } from '@/utils/format';
 
 const ITEMS_PER_PAGE = 10;
@@ -242,21 +243,21 @@ function UsuariosPageContent() {
   }
 
   return (
-    <div role="main" className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto">
-        <div className="app-page-card">
-          <div className="app-page-header">
-            <h1 className="app-page-title">Gestión de Usuarios</h1>
-            {puedeCrearEditar && (
-              <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
-                <FiUserPlus size={20} aria-hidden />
-                <span className="hidden sm:inline">Nuevo usuario</span>
-                <span className="sm:hidden">Nuevo</span>
-              </button>
-            )}
-          </div>
-
-          {error && (
+    <>
+    <PageLayout
+      title="Gestión de Usuarios"
+      description="Administre usuarios y permisos por módulo."
+      action={
+        puedeCrearEditar ? (
+          <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
+            <FiUserPlus size={20} aria-hidden />
+            <span className="hidden sm:inline">Nuevo usuario</span>
+            <span className="sm:hidden">Nuevo</span>
+          </button>
+        ) : undefined
+      }
+    >
+      {error && (
             <div className="mb-4">
               <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
             </div>
@@ -463,8 +464,7 @@ function UsuariosPageContent() {
               />
             )}
           </div>
-        </div>
-      </div>
+    </PageLayout>
 
       {/* Modal */}
       {showModal && (
@@ -638,7 +638,7 @@ function UsuariosPageContent() {
         variant="danger"
         loading={deleteLoading}
       />
-    </div>
+      </>
   );
 }
 

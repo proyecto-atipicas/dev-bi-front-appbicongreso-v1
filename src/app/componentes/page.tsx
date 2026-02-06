@@ -146,8 +146,8 @@ function ComponentesPageContent() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto">
+    <main className="app-main" role="main">
+      <div className="app-container">
         <div className="app-page-card">
           <div className="app-page-header">
             <h1 className="app-page-title">Componentes del Proyecto</h1>

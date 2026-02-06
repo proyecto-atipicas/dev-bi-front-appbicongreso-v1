@@ -15,6 +15,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
+import PageLayout from '@/components/PageLayout';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -266,25 +267,22 @@ function KPIsPageContent() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-64px)] bg-gradient-to-br from-slate-100 to-slate-200 p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 flex items-center gap-2">
-              <FiBarChart2 size={32} />
-              Parametrización de KPIs
-            </h1>
-            <button
-              onClick={() => handleOpenModal()}
-              className="w-full sm:w-auto bg-blue-600 text-white px-4 sm:px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-            >
-              <FiBarChart2 size={20} />
-              Nuevo KPI
-            </button>
-          </div>
-
-          {/* Filtros */}
-          <div className="app-filters-panel">
+    <>
+    <PageLayout
+      title="Parametrización de KPIs"
+      description="Configure indicadores por componente."
+      action={
+        <button
+          onClick={() => handleOpenModal()}
+          className="app-btn-primary"
+        >
+          <FiBarChart2 size={20} />
+          Nuevo KPI
+        </button>
+      }
+    >
+      {/* Filtros */}
+      <div className="app-filters-panel">
             <div className="app-filters-field-wide">
               <label className="app-filters-label">Buscar por nombre o componente</label>
               <div className="relative">
@@ -457,13 +455,12 @@ function KPIsPageContent() {
             )}
           </div>
 
-          {filteredKPIs.length === 0 && (
-            <div className="text-center py-12 text-gray-500">
-              No se encontraron KPIs
-            </div>
-          )}
+      {filteredKPIs.length === 0 && (
+        <div className="text-center py-12 text-gray-500">
+          No se encontraron KPIs
         </div>
-      </div>
+      )}
+    </PageLayout>
 
       <Modal
         open={showModal}
@@ -824,7 +821,7 @@ function KPIsPageContent() {
         variant="danger"
         loading={deleteLoading}
       />
-    </main>
+    </>
   );
 }
 
