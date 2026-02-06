@@ -91,7 +91,7 @@ function ActividadesContent() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const puedeCrear = canAccessModule('CRONOGRAMA_CLIENTE', 'AGENTE');
+  const puedeCrear = canAccessModule('CRONOGRAMA_CLIENTE', 'ADMIN');
   const puedeEliminar = canAccessModule('CRONOGRAMA_CLIENTE', 'ADMIN');
 
   const loadData = useCallback(async () => {
