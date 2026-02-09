@@ -28,7 +28,8 @@ export interface CreateActividadCronogramaRequest {
   tipoEleccion: string;
   corteContractualId?: number | null;
   usuarioId: number;
-  estadoActividadPlazo: string;
+  /** No enviar: el backend lo calcula según fechaFin (VENCIDO, VENCE HOY, CRÍTICO, ALERTA, PRONTO A VENCER, EN PLAZO). */
+  estadoActividadPlazo?: string;
   estadoActividadEjecucion: string;
   tipoCronograma?: TipoCronograma;
 }
