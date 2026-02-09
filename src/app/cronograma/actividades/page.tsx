@@ -14,6 +14,7 @@ import { Component } from '@/types/component';
 import { CorteContractual } from '@/types/corte-contractual';
 import { User } from '@/types/auth';
 import { formatFechaDiaMesAnio } from '@/utils/format';
+import { calcularEstadoActividadPlazo } from '@/utils/estado-actividad-plazo';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -71,7 +72,6 @@ function ActividadesContent() {
     tipoEleccion: '',
     corteContractualId: '',
     usuarioId: 0,
-    estadoActividadPlazo: '',
     estadoActividadEjecucion: '',
   });
   const [editForm, setEditForm] = useState<Partial<CreateActividadCronogramaRequest>>({});
@@ -125,7 +125,7 @@ function ActividadesContent() {
     setError('');
     setSuccess('');
     if (!formData.componenteId || !formData.actividad.trim() || !formData.fechaInicio || !formData.fechaFin ||
-        !formData.tipoEleccion?.trim() || !formData.usuarioId || !formData.estadoActividadPlazo?.trim() || !formData.estadoActividadEjecucion?.trim()) {
+        !formData.tipoEleccion?.trim() || !formData.usuarioId || !formData.estadoActividadEjecucion?.trim()) {
       setError('Complete todos los campos requeridos, incluido el responsable.');
       return;
     }
@@ -138,7 +138,8 @@ function ActividadesContent() {
         ...formData,
         componenteId: formData.componenteId,
         corteContractualId: (formData.corteContractualId === '' || formData.corteContractualId == null) ? undefined : Number(formData.corteContractualId),
-      });
+        estadoActividadPlazo: calcularEstadoActividadPlazo(formData.fechaFin),
+      }, 'INTERNO');
       setSuccess('Actividad registrada correctamente.');
       setShowForm(false);
       setFormData({
@@ -149,7 +150,6 @@ function ActividadesContent() {
         tipoEleccion: '',
         corteContractualId: '',
         usuarioId: 0,
-        estadoActividadPlazo: '',
         estadoActividadEjecucion: '',
       });
       await loadData();
@@ -644,18 +644,11 @@ function ActividadesContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Estado actividad (plazo) *</label>
-                  <select
-                    required
-                    value={formData.estadoActividadPlazo}
-                    onChange={(e) => setFormData({ ...formData, estadoActividadPlazo: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  >
-                    <option value="">Seleccione</option>
-                    {OPCIONES_ESTADO_PLAZO.map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
+                  <label className="block text-sm font-medium mb-1">Estado (plazo)</label>
+                  <div className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">
+                    {calcularEstadoActividadPlazo(formData.fechaFin)}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">Calculado según la fecha de fin (se actualiza cada día).</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Estado actividad (ejecución) *</label>
@@ -763,13 +756,11 @@ function ActividadesContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Estado plazo</label>
-                  <select value={editForm.estadoActividadPlazo ?? ''} onChange={(e) => setEditForm({ ...editForm, estadoActividadPlazo: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                    <option value="">Seleccione</option>
-                    {OPCIONES_ESTADO_PLAZO.map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
+                  <label className="block text-sm font-medium mb-1">Estado (plazo)</label>
+                  <div className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">
+                    {calcularEstadoActividadPlazo(editForm.fechaFin ?? '')}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">Calculado según la fecha de fin (no editable).</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Estado ejecución</label>
