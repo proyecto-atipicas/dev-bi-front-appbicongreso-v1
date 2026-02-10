@@ -1,0 +1,543 @@
+'use client';
+
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import { useAuth } from '@/contexts/AuthContext';
+import { sedesNovedadesService } from '@/services/sedes-novedades.service';
+import { diviDepartamentosService } from '@/services/divi-departamentos.service';
+import { diviMunicipiosService } from '@/services/divi-municipios.service';
+import {
+  SedeNovedad,
+  CreateSedeNovedadRequest,
+  UpdateSedeNovedadRequest,
+} from '@/types/sede-novedad';
+import { DiviDepartamento } from '@/types/divi-departamento';
+import { DiviMunicipio } from '@/types/divi-municipio';
+import { FiX, FiSave, FiFileText, FiEdit } from 'react-icons/fi';
+import Pagination from '@/components/Pagination';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+
+const ITEMS_PER_PAGE = 10;
+const OPCIONES_CONEX = ['Sí', 'No', 'Intermitente'] as const;
+
+const emptyForm: CreateSedeNovedadRequest = {
+  fecha: '',
+  nombreColaborador: '',
+  documentoIdentidad: '',
+  codigoDepartamento: '',
+  codigoMunicipio: '',
+  conexElectrica: '',
+  conexInternet: '',
+  conexEquipo: '',
+  conexAcceso: '',
+  urlFotoEvidencia: '',
+  observaciones: '',
+};
+
+export default function SedesNovedadesPage() {
+  const { canAccessModule } = useAuth();
+  const puedeEditar = canAccessModule('SEDES', 'AGENTE');
+  const puedeEliminar = canAccessModule('SEDES', 'ADMIN');
+  const [items, setItems] = useState<SedeNovedad[]>([]);
+  const [departamentos, setDepartamentos] = useState<DiviDepartamento[]>([]);
+  const [municipiosForm, setMunicipiosForm] = useState<DiviMunicipio[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<SedeNovedad | null>(null);
+  const [formData, setFormData] = useState<CreateSedeNovedadRequest>(emptyForm);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
+  const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
+  const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [novedades, deps] = await Promise.all([
+        sedesNovedadesService.getAll({
+          fechaDesde: filtroFechaDesde || undefined,
+          fechaHasta: filtroFechaHasta || undefined,
+          codigoDepartamento: filtroCodigoDepartamento.trim() || undefined,
+        }),
+        diviDepartamentosService.getAll(),
+      ]);
+      setItems(Array.isArray(novedades) ? novedades : []);
+      setDepartamentos(Array.isArray(deps) ? deps : []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar las novedades');
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [filtroFechaDesde, filtroFechaHasta, filtroCodigoDepartamento]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const paginatedItems = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return items.slice(start, start + ITEMS_PER_PAGE);
+  }, [items, currentPage]);
+  const totalItems = items.length;
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const handleOpenModal = useCallback((item?: SedeNovedad) => {
+    if (item) {
+      setEditingItem(item);
+      setFormData({
+        fecha: item.fecha?.slice(0, 10) ?? '',
+        nombreColaborador: item.nombreColaborador ?? '',
+        documentoIdentidad: item.documentoIdentidad ?? '',
+        codigoDepartamento: item.codigoDepartamento ?? '',
+        codigoMunicipio: item.codigoMunicipio ?? '',
+        conexElectrica: item.conexElectrica ?? '',
+        conexInternet: item.conexInternet ?? '',
+        conexEquipo: item.conexEquipo ?? '',
+        conexAcceso: item.conexAcceso ?? '',
+        urlFotoEvidencia: item.urlFotoEvidencia ?? '',
+        observaciones: item.observaciones ?? '',
+      });
+    } else {
+      setEditingItem(null);
+      const hoy = new Date().toISOString().slice(0, 10);
+      setFormData({ ...emptyForm, fecha: hoy });
+    }
+    setShowModal(true);
+    setError('');
+    setSuccess('');
+  }, []);
+
+  useEffect(() => {
+    if (!showModal || !formData.codigoDepartamento) {
+      setMunicipiosForm([]);
+      return;
+    }
+    diviMunicipiosService.getByDepartamento(formData.codigoDepartamento).then(setMunicipiosForm);
+  }, [showModal, formData.codigoDepartamento]);
+
+  const handleCloseModal = useCallback(() => {
+    setShowModal(false);
+    setEditingItem(null);
+    setError('');
+    setSuccess('');
+  }, []);
+
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setError('');
+      setSuccess('');
+      const payload = {
+        fecha: formData.fecha.trim(),
+        nombreColaborador: formData.nombreColaborador.trim(),
+        documentoIdentidad: formData.documentoIdentidad.trim(),
+        codigoDepartamento: formData.codigoDepartamento.trim(),
+        codigoMunicipio: formData.codigoMunicipio?.trim() || undefined,
+        conexElectrica: formData.conexElectrica.trim(),
+        conexInternet: formData.conexInternet.trim(),
+        conexEquipo: formData.conexEquipo.trim(),
+        conexAcceso: formData.conexAcceso.trim(),
+        urlFotoEvidencia: formData.urlFotoEvidencia?.trim() || undefined,
+        observaciones: formData.observaciones?.trim() || undefined,
+      };
+      try {
+        if (editingItem) {
+          await sedesNovedadesService.update(editingItem.id, payload as UpdateSedeNovedadRequest);
+          setSuccess('Novedad actualizada correctamente');
+        } else {
+          await sedesNovedadesService.create(payload);
+          setSuccess('Novedad creada correctamente');
+        }
+        handleCloseModal();
+        loadData();
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Error al guardar');
+      }
+    },
+    [editingItem, formData, handleCloseModal, loadData]
+  );
+
+  const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
+  const handleDeleteCancel = useCallback(() => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  }, [deleteLoading]);
+  const handleDeleteConfirm = useCallback(async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
+    setError('');
+    try {
+      await sedesNovedadesService.delete(deleteConfirmId);
+      setSuccess('Novedad eliminada correctamente');
+      setDeleteConfirmId(null);
+      loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar');
+    } finally {
+      setDeleteLoading(false);
+    }
+  }, [deleteConfirmId, loadData]);
+
+  const formatFecha = (s: string | null) => (s ? s.slice(0, 10) : '—');
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+      </div>
+    );
+  }
+
+  return (
+    <ProtectedRoute moduleCode="SEDES" requiredRole="CONSULTA">
+      <main className="app-main" role="main">
+        <div className="app-container">
+          <div className="app-page-card">
+            <div className="app-page-header">
+              <h1 className="app-page-title">Sedes - Registro de novedades</h1>
+              {puedeEditar && (
+                <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
+                  <FiFileText size={20} aria-hidden />
+                  Nueva novedad
+                </button>
+              )}
+            </div>
+
+            {error && (
+              <div className="mb-4">
+                <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
+              </div>
+            )}
+            {success && (
+              <div className="mb-4">
+                <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
+              </div>
+            )}
+
+            <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Fecha desde</label>
+                <input
+                  type="date"
+                  value={filtroFechaDesde}
+                  onChange={(e) => setFiltroFechaDesde(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Fecha hasta</label>
+                <input
+                  type="date"
+                  value={filtroFechaHasta}
+                  onChange={(e) => setFiltroFechaHasta(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Departamento</label>
+                <select
+                  value={filtroCodigoDepartamento}
+                  onChange={(e) => setFiltroCodigoDepartamento(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Todos</option>
+                  {departamentos.map((d) => (
+                    <option key={d.codigoDepartamento} value={d.codigoDepartamento}>
+                      {d.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={loadData}
+                  className="w-full sm:w-auto px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium"
+                >
+                  Aplicar filtros
+                </button>
+              </div>
+            </div>
+
+            <div className="app-table-wrap hidden lg:block max-w-full overflow-x-auto">
+              <table className="w-full border-collapse app-table min-w-[900px]">
+                <thead>
+                  <tr className="bg-gray-50">
+                    <th className="border border-gray-300 px-4 py-3 text-left">Fecha</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Colaborador</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Documento</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Departamento</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Eléctrica</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Internet</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Equipo</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Acceso</th>
+                    <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                        No hay novedades. {puedeEditar && 'Use "Nueva novedad" para crear una.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedItems.map((item) => (
+                      <tr key={item.id} className="hover:bg-gray-50">
+                        <td className="border border-gray-300 px-4 py-3 font-medium">{formatFecha(item.fecha)}</td>
+                        <td className="border border-gray-300 px-4 py-3">{item.nombreColaborador || '—'}</td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.documentoIdentidad || '—'}</td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">
+                          {item.nombreDepartamento || item.codigoDepartamento || '—'}
+                          {item.nombreMunicipio || item.codigoMunicipio ? ` / ${item.nombreMunicipio || item.codigoMunicipio}` : ''}
+                        </td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.conexElectrica || '—'}</td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.conexInternet || '—'}</td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.conexEquipo || '—'}</td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.conexAcceso || '—'}</td>
+                        <td className="border border-gray-300 px-4 py-3">
+                          <div className="app-actions-cell">
+                            {puedeEditar && (
+                              <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
+                            )}
+                            {puedeEliminar && (
+                              <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+              {totalItems > 0 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                  totalItems={totalItems}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                />
+              )}
+            </div>
+
+            <div className="lg:hidden space-y-4">
+              {paginatedItems.length === 0 ? (
+                <p className="text-gray-500 text-center py-8">
+                  No hay novedades. {puedeEditar && 'Use "Nueva novedad" para crear una.'}
+                </p>
+              ) : (
+                paginatedItems.map((item) => (
+                  <div key={item.id} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="font-semibold text-gray-800">{item.nombreColaborador || '—'}</h3>
+                      <span className="text-xs text-gray-500">{formatFecha(item.fecha)}</span>
+                    </div>
+                    <p className="text-sm text-gray-600 mb-1">
+                      {item.nombreDepartamento || item.codigoDepartamento || '—'}
+                      {item.nombreMunicipio || item.codigoMunicipio ? ` / ${item.nombreMunicipio || item.codigoMunicipio}` : ''}
+                    </p>
+                    <p className="text-sm text-gray-600 mb-1">Doc: {item.documentoIdentidad || '—'}</p>
+                    <p className="text-sm text-gray-600 mb-2">
+                      Eléctrica: {item.conexElectrica || '—'} · Internet: {item.conexInternet || '—'} · Equipo: {item.conexEquipo || '—'} · Acceso: {item.conexAcceso || '—'}
+                    </p>
+                    <div className="app-actions-cell justify-end pt-3 border-t border-gray-200">
+                      {puedeEditar && (
+                        <ActionIconButton variant="edit" onClick={() => handleOpenModal(item)} />
+                      )}
+                      {puedeEliminar && (
+                        <ActionIconButton variant="delete" onClick={() => handleDeleteClick(item.id)} />
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+              {totalItems > 0 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                  totalItems={totalItems}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        <Modal
+          open={showModal}
+          onClose={handleCloseModal}
+          title={
+            editingItem ? (
+              <>
+                <FiEdit size={24} />
+                Editar novedad
+              </>
+            ) : (
+              <>
+                <FiFileText size={24} />
+                Nueva novedad
+              </>
+            )
+          }
+          size="lg"
+          footer={
+            <div className="flex gap-4 w-full">
+              <button
+                type="submit"
+                form="form-sedes-novedades"
+                className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+              >
+                <FiSave size={18} />
+                {editingItem ? 'Actualizar' : 'Crear'}
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseModal}
+                className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+              >
+                <FiX size={18} />
+                Cancelar
+              </button>
+            </div>
+          }
+        >
+          <form id="form-sedes-novedades" onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Fecha *</label>
+                <input
+                  type="date"
+                  value={formData.fecha}
+                  onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Documento de identidad *</label>
+                <input
+                  type="number"
+                  value={formData.documentoIdentidad}
+                  onChange={(e) => setFormData({ ...formData, documentoIdentidad: e.target.value })}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Número de documento"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Nombre del colaborador *</label>
+              <input
+                type="text"
+                value={formData.nombreColaborador}
+                onChange={(e) => setFormData({ ...formData, nombreColaborador: e.target.value })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Nombre completo"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Departamento *</label>
+                <select
+                  value={formData.codigoDepartamento}
+                  onChange={(e) => setFormData({ ...formData, codigoDepartamento: e.target.value, codigoMunicipio: '' })}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Seleccione departamento</option>
+                  {departamentos.map((d) => (
+                    <option key={d.codigoDepartamento} value={d.codigoDepartamento}>
+                      {d.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Municipio</label>
+                <select
+                  value={formData.codigoMunicipio ?? ''}
+                  onChange={(e) => setFormData({ ...formData, codigoMunicipio: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Seleccione municipio</option>
+                  {municipiosForm.map((m) => (
+                    <option key={m.codigoMunicipio} value={m.codigoMunicipio}>
+                      {m.desMunicipio || m.codigoMunicipio}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {(['conexElectrica', 'conexInternet', 'conexEquipo', 'conexAcceso'] as const).map((field) => (
+                <div key={field}>
+                  <label className="block text-sm font-medium mb-1">
+                    {field === 'conexElectrica' && 'Conexión eléctrica *'}
+                    {field === 'conexInternet' && 'Conexión internet *'}
+                    {field === 'conexEquipo' && 'Conexión equipo *'}
+                    {field === 'conexAcceso' && 'Conexión acceso *'}
+                  </label>
+                  <select
+                    value={formData[field] ?? ''}
+                    onChange={(e) => setFormData({ ...formData, [field]: e.target.value })}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">Seleccione</option>
+                    {OPCIONES_CONEX.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">URL fotografía / evidencia</label>
+              <input
+                type="url"
+                value={formData.urlFotoEvidencia ?? ''}
+                onChange={(e) => setFormData({ ...formData, urlFotoEvidencia: e.target.value })}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="https://drive.google.com/..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Observaciones</label>
+              <textarea
+                value={formData.observaciones ?? ''}
+                onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
+                rows={2}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Observaciones"
+              />
+            </div>
+          </form>
+        </Modal>
+
+        <ConfirmDialog
+          open={deleteConfirmId != null}
+          onClose={handleDeleteCancel}
+          onConfirm={handleDeleteConfirm}
+          title="Eliminar novedad"
+          message="¿Está seguro de eliminar esta novedad de sede? Esta acción no se puede deshacer."
+          confirmLabel="Eliminar"
+          cancelLabel="Cancelar"
+          variant="danger"
+          loading={deleteLoading}
+        />
+      </main>
+    </ProtectedRoute>
+  );
+}
