@@ -22,7 +22,7 @@ const MODULE_GROUPS: { key: string; label: string; codigos: string[] }[] = [
   { key: 'kpis', label: 'KPIs y reportes', codigos: ['KPIS', 'SEGUIMIENTO_KPIS'] },
   { key: 'cronograma', label: 'Cronograma', codigos: ['CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'] },
   { key: 'prensa', label: 'Prensa', codigos: ['REGISTROS_MEDIOS'] },
-  { key: 'otros', label: 'Otros', codigos: ['DIVISION_TERRITORIAL', 'TH'] },
+  { key: 'otros', label: 'Otros', codigos: ['DIVISION_TERRITORIAL', 'TH', 'SEDES'] },
 ];
 
 function getGroupKey(codigo: string): string {

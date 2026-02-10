@@ -1,0 +1,597 @@
+'use client';
+
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { sedesRegistrosService } from '@/services/sedes-registros.service';
+import { diviDepartamentosService } from '@/services/divi-departamentos.service';
+import { diviMunicipiosService } from '@/services/divi-municipios.service';
+import {
+  SedeRegistro,
+  CreateSedeRegistroRequest,
+  UpdateSedeRegistroRequest,
+} from '@/types/sede-registro';
+import { DiviDepartamento } from '@/types/divi-departamento';
+import { DiviMunicipio } from '@/types/divi-municipio';
+import { FiX, FiSave, FiMapPin, FiEdit } from 'react-icons/fi';
+import Pagination from '@/components/Pagination';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import Modal from '@/components/Modal';
+import AlertBanner from '@/components/AlertBanner';
+import ActionIconButton from '@/components/ActionIconButton';
+
+const ITEMS_PER_PAGE = 10;
+
+const OPCIONES_ASISTIO = ['SI', 'NO'] as const;
+const OPCIONES_HORARIO = ['8:00 AM - 5:00PM', 'OTRO HORARIO'] as const;
+const OPCIONES_NOVEDAD = ['Ninguna', 'Incapacidad', 'Renuncia', 'Permiso', 'Falta injustificada'] as const;
+
+const emptyForm: CreateSedeRegistroRequest = {
+  fecha: '',
+  nombreColaborador: '',
+  documentoIdentidad: '',
+  codigoDepartamento: '',
+  codigoMunicipio: '',
+  asistioHoy: 'SI',
+  horarioJornada: '',
+  novedadObservacion: '',
+  urlFotoEvidencia: '',
+  observaciones: '',
+};
+
+export interface SedesRegistrosViewProps {
+  pageTitle: string;
+}
+
+export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
+  const { canAccessModule } = useAuth();
+  const puedeEditar = canAccessModule('SEDES', 'AGENTE');
+  const puedeEliminar = canAccessModule('SEDES', 'ADMIN');
+  const [items, setItems] = useState<SedeRegistro[]>([]);
+  const [departamentos, setDepartamentos] = useState<DiviDepartamento[]>([]);
+  const [municipiosForm, setMunicipiosForm] = useState<DiviMunicipio[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<SedeRegistro | null>(null);
+  const [formData, setFormData] = useState<CreateSedeRegistroRequest>(emptyForm);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
+  const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
+  const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [registros, deps] = await Promise.all([
+        sedesRegistrosService.getAll({
+          fechaDesde: filtroFechaDesde || undefined,
+          fechaHasta: filtroFechaHasta || undefined,
+          codigoDepartamento: filtroCodigoDepartamento.trim() || undefined,
+        }),
+        diviDepartamentosService.getAll(),
+      ]);
+      setItems(Array.isArray(registros) ? registros : []);
+      setDepartamentos(Array.isArray(deps) ? deps : []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar los registros');
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [filtroFechaDesde, filtroFechaHasta, filtroCodigoDepartamento]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const paginatedItems = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return items.slice(start, start + ITEMS_PER_PAGE);
+  }, [items, currentPage]);
+  const totalItems = items.length;
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)),
+    [totalItems]
+  );
+  const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const handleOpenModal = useCallback((item?: SedeRegistro) => {
+    if (item) {
+      setEditingItem(item);
+      setFormData({
+        fecha: item.fecha?.slice(0, 10) ?? '',
+        nombreColaborador: item.nombreColaborador ?? '',
+        documentoIdentidad: item.documentoIdentidad ?? '',
+        codigoDepartamento: item.codigoDepartamento ?? '',
+        codigoMunicipio: item.codigoMunicipio ?? '',
+        asistioHoy: item.asistioHoy ?? 'SI',
+        horarioJornada: item.horarioJornada ?? '',
+        novedadObservacion: item.novedadObservacion ?? '',
+        urlFotoEvidencia: item.urlFotoEvidencia ?? '',
+        observaciones: item.observaciones ?? '',
+      });
+    } else {
+      setEditingItem(null);
+      const hoy = new Date().toISOString().slice(0, 10);
+      setFormData({ ...emptyForm, fecha: hoy });
+    }
+    setShowModal(true);
+    setError('');
+    setSuccess('');
+  }, []);
+
+  useEffect(() => {
+    if (!showModal || !formData.codigoDepartamento) {
+      setMunicipiosForm([]);
+      return;
+    }
+    diviMunicipiosService.getByDepartamento(formData.codigoDepartamento).then(setMunicipiosForm);
+  }, [showModal, formData.codigoDepartamento]);
+
+  const handleCloseModal = useCallback(() => {
+    setShowModal(false);
+    setEditingItem(null);
+    setError('');
+    setSuccess('');
+  }, []);
+
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setError('');
+      setSuccess('');
+      const payload = {
+        fecha: formData.fecha.trim(),
+        nombreColaborador: formData.nombreColaborador.trim(),
+        documentoIdentidad: formData.documentoIdentidad.trim(),
+        codigoDepartamento: formData.codigoDepartamento.trim(),
+        codigoMunicipio: formData.codigoMunicipio?.trim() || undefined,
+        asistioHoy: formData.asistioHoy?.trim() || 'SI',
+        horarioJornada: formData.horarioJornada?.trim() || undefined,
+        novedadObservacion: formData.novedadObservacion?.trim() || undefined,
+        urlFotoEvidencia: formData.urlFotoEvidencia?.trim() || undefined,
+        observaciones: formData.observaciones?.trim() || undefined,
+      };
+      try {
+        if (editingItem) {
+          await sedesRegistrosService.update(editingItem.id, payload as UpdateSedeRegistroRequest);
+          setSuccess('Registro actualizado correctamente');
+        } else {
+          await sedesRegistrosService.create(payload);
+          setSuccess('Registro creado correctamente');
+        }
+        handleCloseModal();
+        loadData();
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Error al guardar');
+      }
+    },
+    [editingItem, formData, handleCloseModal, loadData]
+  );
+
+  const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
+  const handleDeleteCancel = useCallback(() => {
+    if (!deleteLoading) setDeleteConfirmId(null);
+  }, [deleteLoading]);
+  const handleDeleteConfirm = useCallback(async () => {
+    if (deleteConfirmId == null) return;
+    setDeleteLoading(true);
+    setError('');
+    try {
+      await sedesRegistrosService.delete(deleteConfirmId);
+      setSuccess('Registro eliminado correctamente');
+      setDeleteConfirmId(null);
+      loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar');
+    } finally {
+      setDeleteLoading(false);
+    }
+  }, [deleteConfirmId, loadData]);
+
+  const formatFecha = (s: string | null) => (s ? s.slice(0, 10) : '—');
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+      </div>
+    );
+  }
+
+  return (
+    <main className="app-main" role="main">
+      <div className="app-container">
+        <div className="app-page-card">
+          <div className="app-page-header">
+            <h1 className="app-page-title">Sedes - {pageTitle}</h1>
+            {puedeEditar && (
+              <button
+                type="button"
+                onClick={() => handleOpenModal()}
+                className="app-btn-primary"
+              >
+                <FiMapPin size={20} aria-hidden />
+                Nuevo registro
+              </button>
+            )}
+          </div>
+
+          {error && (
+            <div className="mb-4">
+              <AlertBanner message={error} variant="error" onDismiss={() => setError('')} />
+            </div>
+          )}
+          {success && (
+            <div className="mb-4">
+              <AlertBanner message={success} variant="success" onDismiss={() => setSuccess('')} />
+            </div>
+          )}
+
+          <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Fecha desde</label>
+              <input
+                type="date"
+                value={filtroFechaDesde}
+                onChange={(e) => setFiltroFechaDesde(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Fecha hasta</label>
+              <input
+                type="date"
+                value={filtroFechaHasta}
+                onChange={(e) => setFiltroFechaHasta(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Departamento</label>
+              <select
+                value={filtroCodigoDepartamento}
+                onChange={(e) => setFiltroCodigoDepartamento(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">Todos</option>
+                {departamentos.map((d) => (
+                  <option key={d.codigoDepartamento} value={d.codigoDepartamento}>
+                    {d.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-end">
+              <button
+                type="button"
+                onClick={loadData}
+                className="w-full sm:w-auto px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium"
+              >
+                Aplicar filtros
+              </button>
+            </div>
+          </div>
+
+          <div className="app-table-wrap hidden lg:block max-w-full overflow-x-auto">
+            <table className="w-full border-collapse app-table min-w-[900px]">
+              <thead>
+                <tr className="bg-gray-50">
+                  <th className="border border-gray-300 px-4 py-3 text-left">Fecha</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Colaborador</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Documento</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Departamento</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Asistió</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Horario</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedItems.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="border border-gray-300 px-4 py-8 text-center text-gray-500"
+                    >
+                      No hay registros. {puedeEditar && 'Use "Nuevo registro" para crear uno.'}
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedItems.map((item) => (
+                    <tr key={item.id} className="hover:bg-gray-50">
+                      <td className="border border-gray-300 px-4 py-3 font-medium">
+                        {formatFecha(item.fecha)}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-3">{item.nombreColaborador || '—'}</td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600">
+                        {item.documentoIdentidad || '—'}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600">
+                        {item.nombreDepartamento || item.codigoDepartamento || '—'}
+                        {item.nombreMunicipio || item.codigoMunicipio ? ` / ${item.nombreMunicipio || item.codigoMunicipio}` : ''}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600">
+                        {item.asistioHoy || '—'}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600">
+                        {item.horarioJornada || '—'}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-3">
+                        <div className="app-actions-cell">
+                          {puedeEditar && (
+                            <ActionIconButton
+                              variant="edit"
+                              onClick={() => handleOpenModal(item)}
+                            />
+                          )}
+                          {puedeEliminar && (
+                            <ActionIconButton
+                              variant="delete"
+                              onClick={() => handleDeleteClick(item.id)}
+                            />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+            {totalItems > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
+              />
+            )}
+          </div>
+
+          <div className="lg:hidden space-y-4">
+            {paginatedItems.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">
+                No hay registros. {puedeEditar && 'Use "Nuevo registro" para crear uno.'}
+              </p>
+            ) : (
+              paginatedItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-gray-50 rounded-lg p-4 border border-gray-200"
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <h3 className="font-semibold text-gray-800">
+                      {item.nombreColaborador || '—'}
+                    </h3>
+                    <span className="text-xs text-gray-500">{formatFecha(item.fecha)}</span>
+                  </div>
+                  <p className="text-sm text-gray-600 mb-1">
+                        {item.nombreDepartamento || item.codigoDepartamento || '—'}
+                        {item.nombreMunicipio || item.codigoMunicipio ? ` / ${item.nombreMunicipio || item.codigoMunicipio}` : ''}
+                  </p>
+                  <p className="text-sm text-gray-600 mb-1">Doc: {item.documentoIdentidad || '—'}</p>
+                  <p className="text-sm text-gray-600 mb-2">
+                    Asistió: {item.asistioHoy || '—'} · {item.horarioJornada || '—'}
+                  </p>
+                  <div className="app-actions-cell justify-end pt-3 border-t border-gray-200">
+                    {puedeEditar && (
+                      <ActionIconButton
+                        variant="edit"
+                        onClick={() => handleOpenModal(item)}
+                      />
+                    )}
+                    {puedeEliminar && (
+                      <ActionIconButton
+                        variant="delete"
+                        onClick={() => handleDeleteClick(item.id)}
+                      />
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+            {totalItems > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        open={showModal}
+        onClose={handleCloseModal}
+        title={
+          editingItem ? (
+            <>
+              <FiEdit size={24} />
+              Editar {pageTitle.toLowerCase()}
+            </>
+          ) : (
+            <>
+              <FiMapPin size={24} />
+              Nuevo {pageTitle.toLowerCase()}
+            </>
+          )
+        }
+        size="lg"
+        footer={
+          <div className="flex gap-4 w-full">
+            <button
+              type="submit"
+              form="form-sedes"
+              className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+            >
+              <FiSave size={18} />
+              {editingItem ? 'Actualizar' : 'Crear'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+            >
+              <FiX size={18} />
+              Cancelar
+            </button>
+          </div>
+        }
+      >
+        <form id="form-sedes" onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Fecha *</label>
+              <input
+                type="date"
+                value={formData.fecha}
+                onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Documento de identidad *</label>
+              <input
+                type="number"
+                value={formData.documentoIdentidad}
+                onChange={(e) => setFormData({ ...formData, documentoIdentidad: e.target.value })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Número de documento"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Nombre del colaborador *</label>
+            <input
+              type="text"
+              value={formData.nombreColaborador}
+              onChange={(e) => setFormData({ ...formData, nombreColaborador: e.target.value })}
+              required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Nombre completo"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">¿Asistió hoy? *</label>
+              <select
+                value={formData.asistioHoy ?? 'SI'}
+                onChange={(e) => setFormData({ ...formData, asistioHoy: e.target.value })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                {OPCIONES_ASISTIO.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Horario jornada *</label>
+              <select
+                value={formData.horarioJornada ?? ''}
+                onChange={(e) => setFormData({ ...formData, horarioJornada: e.target.value })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">Seleccione</option>
+                {OPCIONES_HORARIO.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Departamento *</label>
+              <select
+                value={formData.codigoDepartamento}
+                onChange={(e) => setFormData({ ...formData, codigoDepartamento: e.target.value, codigoMunicipio: '' })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">Seleccione departamento</option>
+                {departamentos.map((d) => (
+                  <option key={d.codigoDepartamento} value={d.codigoDepartamento}>
+                    {d.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Municipio *</label>
+              <select
+                value={formData.codigoMunicipio ?? ''}
+                onChange={(e) => setFormData({ ...formData, codigoMunicipio: e.target.value })}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">Seleccione municipio</option>
+                {municipiosForm.map((m) => (
+                  <option key={m.codigoMunicipio} value={m.codigoMunicipio}>
+                    {m.desMunicipio || m.codigoMunicipio}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">¿Hubo alguna novedad? *</label>
+            <select
+              value={formData.novedadObservacion ?? ''}
+              onChange={(e) => setFormData({ ...formData, novedadObservacion: e.target.value })}
+              required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="">Seleccione</option>
+              {OPCIONES_NOVEDAD.map((opcion) => (
+                <option key={opcion} value={opcion}>{opcion}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">URL fotografía / evidencia *</label>
+            <input
+              type="url"
+              value={formData.urlFotoEvidencia ?? ''}
+              onChange={(e) => setFormData({ ...formData, urlFotoEvidencia: e.target.value })}
+              required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="https://drive.google.com/..."
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Observaciones</label>
+            <textarea
+              value={formData.observaciones ?? ''}
+              onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
+              rows={2}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Observaciones"
+            />
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={deleteConfirmId != null}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Eliminar registro"
+        message="¿Está seguro de eliminar este registro de sede? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deleteLoading}
+      />
+    </main>
+  );
+}

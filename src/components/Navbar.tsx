@@ -20,7 +20,8 @@ import {
   FiList,
   FiTrendingUp,
   FiRadio,
-  FiSettings
+  FiSettings,
+  FiMapPin
 } from 'react-icons/fi';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
@@ -144,6 +145,16 @@ export default function Navbar() {
       moduleCodes: ['TH'],
       children: [
         { href: '/th', label: 'Registros', icon: FiUser, moduleCode: 'TH' },
+      ],
+    },
+    {
+      id: 'sedes',
+      label: 'Sedes',
+      icon: FiMapPin,
+      moduleCodes: ['SEDES'],
+      children: [
+        { href: '/sedes/asistencia', label: 'Registro de asistencia', icon: FiMapPin, moduleCode: 'SEDES' },
+        { href: '/sedes/novedades', label: 'Registro de novedades', icon: FiFileText, moduleCode: 'SEDES' },
       ],
     },
   ];
