@@ -39,6 +39,7 @@ const emptyForm: CreateSedeNovedadRequest = {
 
 export default function SedesNovedadesPage() {
   const { canAccessModule } = useAuth();
+  const puedeCrear = canAccessModule('SEDES', 'AGENTE');
   const puedeEditar = canAccessModule('SEDES', 'AGENTE');
   const puedeEliminar = canAccessModule('SEDES', 'ADMIN');
   const [items, setItems] = useState<SedeNovedad[]>([]);
@@ -204,7 +205,7 @@ export default function SedesNovedadesPage() {
           <div className="app-page-card">
             <div className="app-page-header">
               <h1 className="app-page-title">Sedes - Registro de novedades</h1>
-              {puedeEditar && (
+              {(puedeCrear || puedeEditar) && (
                 <button type="button" onClick={() => handleOpenModal()} className="app-btn-primary">
                   <FiFileText size={20} aria-hidden />
                   Nueva novedad
