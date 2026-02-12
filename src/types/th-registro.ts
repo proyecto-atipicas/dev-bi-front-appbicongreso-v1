@@ -2,6 +2,7 @@ export interface ThRegistro {
   id: number;
   tipo: string;
   nombreRecurso: string;
+  numeroDocumento: number | null;
   codigoDepartamento: string;
   rol: string | null;
   celular: string | null;
@@ -18,6 +19,7 @@ export interface ThRegistro {
 export interface CreateThRegistroRequest {
   tipo: string;
   nombreRecurso: string;
+  numeroDocumento: number;
   codigoDepartamento: string;
   rol?: string;
   celular?: string;
@@ -31,6 +33,7 @@ export interface CreateThRegistroRequest {
 export interface UpdateThRegistroRequest {
   tipo?: string;
   nombreRecurso?: string;
+  numeroDocumento?: number;
   codigoDepartamento?: string;
   rol?: string;
   celular?: string;
