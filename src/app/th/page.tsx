@@ -33,6 +33,7 @@ const OPCIONES_ESTADO_CONTRATO = ['Contratado', 'En proceso', 'Desiste'] as cons
 const emptyForm: CreateThRegistroRequest = {
   tipo: '',
   nombreRecurso: '',
+  numeroDocumento: 0,
   codigoDepartamento: '',
   rol: '',
   celular: '',
@@ -59,6 +60,12 @@ function ThPageContent() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  const [filterTipo, setFilterTipo] = useState('');
+  const [filterDepartamento, setFilterDepartamento] = useState('');
+  const [filterEstadoDoc, setFilterEstadoDoc] = useState('');
+  const [filterEstadoContrato, setFilterEstadoContrato] = useState('');
+  const [filterSearch, setFilterSearch] = useState('');
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -81,13 +88,48 @@ function ThPageContent() {
     loadData();
   }, [loadData]);
 
+  const filteredItems = useMemo(() => {
+    let list = [...items];
+    if (filterTipo !== '') {
+      list = list.filter((r) => (r.tipo ?? '') === filterTipo);
+    }
+    if (filterDepartamento !== '') {
+      list = list.filter((r) => (r.codigoDepartamento ?? '') === filterDepartamento);
+    }
+    if (filterEstadoDoc !== '') {
+      list = list.filter((r) => (r.estadoDocumentacion ?? '').toLowerCase() === filterEstadoDoc.toLowerCase());
+    }
+    if (filterEstadoContrato !== '') {
+      list = list.filter((r) => (r.estadoContrato ?? '').toLowerCase() === filterEstadoContrato.toLowerCase());
+    }
+    if (filterSearch.trim() !== '') {
+      const q = filterSearch.trim().toLowerCase();
+      list = list.filter(
+        (r) =>
+          (r.nombreRecurso ?? '').toLowerCase().includes(q) ||
+          (r.correo ?? '').toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [items, filterTipo, filterDepartamento, filterEstadoDoc, filterEstadoContrato, filterSearch]);
+
   const paginatedItems = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return items.slice(start, start + ITEMS_PER_PAGE);
-  }, [items, currentPage]);
-  const totalItems = items.length;
+    return filteredItems.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredItems, currentPage]);
+  const totalItems = filteredItems.length;
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const applyFilters = useCallback(() => setCurrentPage(1), []);
+  const clearFilters = useCallback(() => {
+    setFilterTipo('');
+    setFilterDepartamento('');
+    setFilterEstadoDoc('');
+    setFilterEstadoContrato('');
+    setFilterSearch('');
+    setCurrentPage(1);
+  }, []);
 
   const handleOpenModal = useCallback((item?: ThRegistro) => {
     if (item) {
@@ -95,6 +137,7 @@ function ThPageContent() {
       setFormData({
         tipo: item.tipo ?? '',
         nombreRecurso: item.nombreRecurso ?? '',
+        numeroDocumento: item.numeroDocumento ?? 0,
         codigoDepartamento: item.codigoDepartamento ?? '',
         rol: item.rol ?? '',
         celular: item.celular ?? '',
@@ -125,9 +168,15 @@ function ThPageContent() {
       e.preventDefault();
       setError('');
       setSuccess('');
+      const numDoc = Number(formData.numeroDocumento) || 0;
+      if (numDoc < 1) {
+        setError('El número de documento es requerido y debe ser mayor a 0');
+        return;
+      }
       const payload = {
         tipo: formData.tipo.trim(),
         nombreRecurso: formData.nombreRecurso.trim(),
+        numeroDocumento: numDoc,
         codigoDepartamento: formData.codigoDepartamento.trim(),
         rol: formData.rol?.trim() || undefined,
         celular: formData.celular?.trim() || undefined,
@@ -207,12 +256,87 @@ function ThPageContent() {
             </div>
           )}
 
+          <div className="app-filters-panel">
+            <div className="app-filters-field">
+              <label className="app-filters-label">Tipo</label>
+              <select
+                value={filterTipo}
+                onChange={(e) => setFilterTipo(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {OPCIONES_TIPO.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Departamento</label>
+              <select
+                value={filterDepartamento}
+                onChange={(e) => setFilterDepartamento(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {departamentos.map((d) => (
+                  <option key={d.codigoDepartamento} value={d.codigoDepartamento}>{d.nombre}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Est. documentación</label>
+              <select
+                value={filterEstadoDoc}
+                onChange={(e) => setFilterEstadoDoc(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {OPCIONES_ESTADO_DOCUMENTACION.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Est. contrato</label>
+              <select
+                value={filterEstadoContrato}
+                onChange={(e) => setFilterEstadoContrato(e.target.value)}
+                className="app-filters-select"
+              >
+                <option value="">Todos</option>
+                {OPCIONES_ESTADO_CONTRATO.map((op) => (
+                  <option key={op} value={op}>{op}</option>
+                ))}
+              </select>
+            </div>
+            <div className="app-filters-field-wide">
+              <label className="app-filters-label">Buscar (nombre, correo)</label>
+              <input
+                type="text"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+                placeholder="Buscar..."
+                className="app-filters-input"
+              />
+            </div>
+            <div className="app-filters-actions">
+              <button type="button" onClick={applyFilters} className="app-filters-btn app-filters-btn-primary">
+                Filtrar
+              </button>
+              <button type="button" onClick={clearFilters} className="app-filters-btn app-filters-btn-secondary">
+                Limpiar
+              </button>
+            </div>
+          </div>
+
           <div className="app-table-wrap hidden lg:block max-w-full overflow-x-auto">
             <table className="w-full border-collapse app-table min-w-[900px]">
               <thead>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-4 py-3 text-left">Tipo</th>
                   <th className="border border-gray-300 px-4 py-3 text-left">Nombre del recurso</th>
+                  <th className="border border-gray-300 px-4 py-3 text-left">Nº documento</th>
                   <th className="border border-gray-300 px-4 py-3 text-left">Departamento</th>
                   <th className="border border-gray-300 px-4 py-3 text-left">Rol</th>
                   <th className="border border-gray-300 px-4 py-3 text-left">Celular</th>
@@ -225,8 +349,10 @@ function ThPageContent() {
               <tbody>
                 {paginatedItems.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
-                      No hay registros. {puedeEditar && 'Use "Nuevo registro" para crear uno.'}
+                    <td colSpan={10} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                      {filteredItems.length === 0 && (filterTipo || filterDepartamento || filterEstadoDoc || filterEstadoContrato || filterSearch.trim())
+                        ? 'No hay registros que coincidan con los filtros. Pruebe con otros criterios o limpie los filtros.'
+                        : `No hay registros. ${puedeEditar ? 'Use "Nuevo registro" para crear uno.' : ''}`}
                     </td>
                   </tr>
                 ) : (
@@ -234,6 +360,7 @@ function ThPageContent() {
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="border border-gray-300 px-4 py-3 font-medium">{item.tipo || '—'}</td>
                       <td className="border border-gray-300 px-4 py-3">{item.nombreRecurso || '—'}</td>
+                      <td className="border border-gray-300 px-4 py-3">{item.numeroDocumento != null ? item.numeroDocumento : '—'}</td>
                       <td className="border border-gray-300 px-4 py-3">{item.nombreDepartamento || item.codigoDepartamento || '—'}</td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.rol || '—'}</td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600">{item.celular || '—'}</td>
@@ -265,7 +392,9 @@ function ThPageContent() {
           <div className="lg:hidden space-y-4">
             {paginatedItems.length === 0 ? (
               <p className="text-gray-500 text-center py-8">
-                No hay registros. {puedeEditar && 'Use "Nuevo registro" para crear uno.'}
+                {filteredItems.length === 0 && (filterTipo || filterDepartamento || filterEstadoDoc || filterEstadoContrato || filterSearch.trim())
+                  ? 'No hay registros que coincidan con los filtros.'
+                  : `No hay registros. ${puedeEditar ? 'Use "Nuevo registro" para crear uno.' : ''}`}
               </p>
             ) : (
               paginatedItems.map((item) => (
@@ -275,6 +404,7 @@ function ThPageContent() {
                     <span className="text-xs text-gray-500">{item.tipo || '—'}</span>
                   </div>
                   <p className="text-sm text-gray-600 mb-1">{item.nombreDepartamento || item.codigoDepartamento || '—'}</p>
+                  {item.numeroDocumento != null && <p className="text-sm text-gray-600 mb-1">Documento: {item.numeroDocumento}</p>}
                   {item.rol && <p className="text-sm text-gray-600 mb-1">Rol: {item.rol}</p>}
                   {item.celular && <p className="text-sm text-gray-600 mb-1">Cel: {item.celular}</p>}
                   {item.correo && <p className="text-sm text-gray-600 mb-2">Correo: {item.correo}</p>}
@@ -362,6 +492,21 @@ function ThPageContent() {
               required
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="Nombre completo"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Número de documento *</label>
+            <input
+              type="number"
+              min={1}
+              value={formData.numeroDocumento || ''}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setFormData({ ...formData, numeroDocumento: raw === '' ? 0 : parseInt(raw, 10) || 0 });
+              }}
+              required
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Número de documento"
             />
           </div>
           <div>
