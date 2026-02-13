@@ -44,4 +44,5 @@ export interface UpdateActividadCronogramaRequest {
   usuarioId?: number;
   estadoActividadPlazo?: string;
   estadoActividadEjecucion?: string;
+  tipoCronograma?: TipoCronograma;
 }
