@@ -15,6 +15,11 @@ const nextConfig = {
       exclude: ['error', 'warn'],
     } : false,
   },
+  async redirects() {
+    return [
+      { source: '/cronograma-cliente/actividades', destination: '/cronograma/actividades?tipo=CLIENTE', permanent: false },
+    ];
+  },
   async rewrites() {
     // Solo usar rewrites en desarrollo, en producción usar NEXT_PUBLIC_API_URL
     if (process.env.NODE_ENV === 'development') {

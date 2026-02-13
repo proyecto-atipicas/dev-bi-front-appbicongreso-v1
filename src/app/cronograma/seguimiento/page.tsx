@@ -51,15 +51,18 @@ function SeguimientoContent() {
     try {
       setLoading(true);
       setError('');
-      const [actResult, compResult, usersResult] = await Promise.allSettled([
-        actividadesCronogramaService.getAll(),
+      const [actInternoResult, actClienteResult, compResult, usersResult] = await Promise.allSettled([
+        actividadesCronogramaService.getAll(undefined, 'INTERNO'),
+        actividadesCronogramaService.getAll(undefined, 'CLIENTE'),
         componentsService.getAll(),
         usersService.getAll(),
       ]);
-      setActividades(actResult.status === 'fulfilled' && Array.isArray(actResult.value) ? actResult.value : []);
+      const listInterno = actInternoResult.status === 'fulfilled' && Array.isArray(actInternoResult.value) ? actInternoResult.value : [];
+      const listCliente = actClienteResult.status === 'fulfilled' && Array.isArray(actClienteResult.value) ? actClienteResult.value : [];
+      setActividades([...listInterno, ...listCliente].sort((a, b) => b.id - a.id));
       setComponents(compResult.status === 'fulfilled' && Array.isArray(compResult.value) ? compResult.value.filter((c: Component) => c.activo) : []);
       setUsers(usersResult.status === 'fulfilled' && Array.isArray(usersResult.value) ? usersResult.value : []);
-      const errMsg = actResult.status === 'rejected' ? (actResult.reason?.message || 'Error al cargar actividades') : compResult.status === 'rejected' ? (compResult.reason?.message || 'Error al cargar componentes') : '';
+      const errMsg = actInternoResult.status === 'rejected' ? (actInternoResult.reason?.message || 'Error al cargar actividades') : actClienteResult.status === 'rejected' ? (actClienteResult.reason?.message || 'Error al cargar actividades cliente') : compResult.status === 'rejected' ? (compResult.reason?.message || 'Error al cargar componentes') : '';
       if (errMsg) setError(errMsg);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al cargar datos');

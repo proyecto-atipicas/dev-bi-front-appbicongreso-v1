@@ -74,13 +74,15 @@ function SeguimientoContent() {
   }, [loadData]);
 
   const actividadesFiltradas = useMemo(() => {
-    return actividades.filter((a) => {
-      if (filtros.componenteId !== '' && a.componenteId !== filtros.componenteId) return false;
-      if (filtros.responsableId !== '' && a.usuarioId !== filtros.responsableId) return false;
-      if (filtros.estadoEjecucion !== '' && (a.estadoActividadEjecucion || '') !== filtros.estadoEjecucion) return false;
-      if (filtros.estadoPlazo !== '' && (a.estadoActividadPlazo || '') !== filtros.estadoPlazo) return false;
-      return true;
-    });
+    return actividades
+      .filter((a) => (a.tipoCronograma ?? 'INTERNO') === 'CLIENTE')
+      .filter((a) => {
+        if (filtros.componenteId !== '' && a.componenteId !== filtros.componenteId) return false;
+        if (filtros.responsableId !== '' && a.usuarioId !== filtros.responsableId) return false;
+        if (filtros.estadoEjecucion !== '' && (a.estadoActividadEjecucion || '') !== filtros.estadoEjecucion) return false;
+        if (filtros.estadoPlazo !== '' && (a.estadoActividadPlazo || '') !== filtros.estadoPlazo) return false;
+        return true;
+      });
   }, [actividades, filtros]);
 
   const componentesEnFiltro = useMemo(() => {
