@@ -64,6 +64,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [existingDocs, setExistingDocs] = useState<Documento[]>([]);
   const [deletingDocId, setDeletingDocId] = useState<number | null>(null);
+  const [fileValidationError, setFileValidationError] = useState('');
   const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
   const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
   const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
@@ -151,6 +152,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     setEditingItem(null);
     setSelectedFiles([]);
     setExistingDocs([]);
+    setFileValidationError('');
     setError('');
     setSuccess('');
   }, []);
@@ -175,6 +177,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
       setError(`Los siguientes archivos superan el límite de 10 MB y no se agregaron: ${rejected.join(', ')}`);
     }
     if (valid.length === 0) return;
+    setFileValidationError('');
     setSelectedFiles((prev) => {
       const slotsAvailable = MAX_FILES - existingDocs.length - prev.length;
       if (slotsAvailable <= 0) return prev;
@@ -212,9 +215,10 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
 
       // Validar que haya al menos 1 archivo (nuevo o existente)
       if (existingDocs.length + selectedFiles.length === 0) {
-        setError('Debe adjuntar al menos un archivo de evidencia.');
+        setFileValidationError('Debe adjuntar al menos un archivo de evidencia.');
         return;
       }
+      setFileValidationError('');
 
       const payload = {
         fecha: formData.fecha.trim(),
@@ -663,6 +667,9 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
             <label className="block text-sm font-medium mb-1">
               Evidencias (fotos, videos o documentos) — máx. {MAX_FILES} archivos, 10 MB c/u *
             </label>
+            {fileValidationError && (
+              <p className="text-sm text-red-600 mb-1">{fileValidationError}</p>
+            )}
 
             {/* Zona de arrastrar / seleccionar archivos */}
             {totalFilesCount < MAX_FILES && (
