@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { actividadesCronogramaService } from '@/services/actividades-cronograma.service';
@@ -8,7 +9,7 @@ import { componentsService } from '@/services/components.service';
 import { cortesContractualesService } from '@/services/cortes-contractuales.service';
 import { usersService } from '@/services/users.service';
 import { reportesAvanceService } from '@/services/reportes-avance.service';
-import { ActividadCronograma, CreateActividadCronogramaRequest } from '@/types/actividad-cronograma';
+import { ActividadCronograma, CreateActividadCronogramaRequest, UpdateActividadCronogramaRequest, TipoCronograma } from '@/types/actividad-cronograma';
 import { CreateReporteAvanceRequest } from '@/types/reporte-avance';
 import { Component } from '@/types/component';
 import { CorteContractual } from '@/types/corte-contractual';
@@ -41,16 +42,19 @@ const OPCIONES_TIPO_ELECCION = [
   'Presidente y Vicepresidente de la República',
 ] as const;
 
-/** Estado del formulario de creación: corteContractualId puede ser '' para "Ninguno" */
+/** Estado del formulario de creación: corteContractualId puede ser '' para "Ninguno"; actividadConCliente define si se crea como CLIENTE */
 type FormDataActividad = Omit<CreateActividadCronogramaRequest, 'corteContractualId'> & {
   corteContractualId?: number | '';
+  actividadConCliente?: boolean;
 };
 
 function ActividadesContent() {
+  const router = useRouter();
   const { canAccessModule, user } = useAuth();
   const userDisplayName = user
     ? [user.nombres, user.apellidos].filter(Boolean).join(' ').trim() || user.email || ''
     : '';
+
   const [actividades, setActividades] = useState<ActividadCronograma[]>([]);
   const [components, setComponents] = useState<Component[]>([]);
   const [cortesContractuales, setCortesContractuales] = useState<CorteContractual[]>([]);
@@ -60,7 +64,7 @@ function ActividadesContent() {
   const [success, setSuccess] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [componenteIdFilter, setComponenteIdFilter] = useState<number | ''>('');
-  const [corteContractualIdFilter, setCorteContractualIdFilter] = useState<number | ''>('');
+  const [esActividadClienteFilter, setEsActividadClienteFilter] = useState<'' | 'INTERNO' | 'CLIENTE'>('');
   const [estadoPlazoFilter, setEstadoPlazoFilter] = useState<string>('');
   const [estadoEjecucionFilter, setEstadoEjecucionFilter] = useState<string>('');
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -73,8 +77,9 @@ function ActividadesContent() {
     corteContractualId: '',
     usuarioId: 0,
     estadoActividadEjecucion: '',
+    actividadConCliente: false,
   });
-  const [editForm, setEditForm] = useState<Partial<CreateActividadCronogramaRequest>>({});
+  const [editForm, setEditForm] = useState<Partial<UpdateActividadCronogramaRequest>>({});
   const [showReporteModal, setShowReporteModal] = useState(false);
   const [actividadReporte, setActividadReporte] = useState<ActividadCronograma | null>(null);
   const [reporteFormData, setReporteFormData] = useState<CreateReporteAvanceRequest & { actividadCronogramaId: number }>({
@@ -91,20 +96,23 @@ function ActividadesContent() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const puedeCrear = canAccessModule('CRONOGRAMA_INTERNO', 'ADMIN');
-  const puedeEliminar = canAccessModule('CRONOGRAMA_INTERNO', 'ADMIN');
+  const puedeCrear = canAccessModule('CRONOGRAMA_INTERNO', 'ADMIN') || canAccessModule('CRONOGRAMA_CLIENTE', 'ADMIN');
+  const puedeEliminar = puedeCrear;
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-      const [actData, compData, cortesData, usersData] = await Promise.all([
-        actividadesCronogramaService.getAll(),
+      const [actInterno, actCliente, compData, cortesData, usersData] = await Promise.all([
+        actividadesCronogramaService.getAll(undefined, 'INTERNO'),
+        actividadesCronogramaService.getAll(undefined, 'CLIENTE'),
         componentsService.getAll(),
         cortesContractualesService.getAll().catch(() => []),
         usersService.getAll().catch(() => []),
       ]);
-      setActividades(Array.isArray(actData) ? actData : []);
+      const listInterno = Array.isArray(actInterno) ? actInterno : [];
+      const listCliente = Array.isArray(actCliente) ? actCliente : [];
+      setActividades([...listInterno, ...listCliente].sort((a, b) => b.id - a.id));
       setComponents(Array.isArray(compData) ? compData.filter((c) => c.activo) : []);
       setCortesContractuales(Array.isArray(cortesData) ? cortesData.filter((c) => c.activo) : []);
       setUsers(Array.isArray(usersData) ? usersData.filter((u) => u.activo) : []);
@@ -120,6 +128,12 @@ function ActividadesContent() {
     loadData();
   }, [loadData]);
 
+  const puedeAcceder =
+    canAccessModule('CRONOGRAMA_INTERNO', 'CONSULTA') || canAccessModule('CRONOGRAMA_CLIENTE', 'CONSULTA');
+  useEffect(() => {
+    if (!puedeAcceder && !loading) router.replace('/');
+  }, [puedeAcceder, loading, router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -133,13 +147,16 @@ function ActividadesContent() {
       setError('La fecha de inicio no puede ser posterior a la fecha de fin.');
       return;
     }
+    const tipoParaCrear: TipoCronograma = formData.actividadConCliente ? 'CLIENTE' : 'INTERNO';
+    const { actividadConCliente: _, ...dataSinCheck } = formData;
     try {
       await actividadesCronogramaService.create({
-        ...formData,
+        ...dataSinCheck,
         componenteId: formData.componenteId,
         corteContractualId: (formData.corteContractualId === '' || formData.corteContractualId == null) ? undefined : Number(formData.corteContractualId),
         estadoActividadPlazo: calcularEstadoActividadPlazo(formData.fechaFin),
-      }, 'INTERNO');
+        tipoCronograma: tipoParaCrear,
+      }, tipoParaCrear);
       setSuccess('Actividad registrada correctamente.');
       setShowForm(false);
       setFormData({
@@ -151,6 +168,7 @@ function ActividadesContent() {
         corteContractualId: '',
         usuarioId: 0,
         estadoActividadEjecucion: '',
+        actividadConCliente: false,
       });
       await loadData();
     } catch (err: unknown) {
@@ -160,10 +178,15 @@ function ActividadesContent() {
 
   const handleUpdate = async (id: number) => {
     if (!editingId || !editForm) return;
+    const actividad = actividades.find((a) => a.id === id);
+    // Usar el tipo actual de la actividad para el endpoint (el backend valida que la actividad pertenezca a ese cronograma).
+    // El nuevo valor de tipoCronograma se envía en el body y el backend lo persiste.
+    const tipoEndpoint = (actividad?.tipoCronograma ?? 'INTERNO') as TipoCronograma;
+    const payload = { ...editForm, tipoCronograma: (editForm.tipoCronograma ?? actividad?.tipoCronograma ?? 'INTERNO') as TipoCronograma };
     setError('');
     setSuccess('');
     try {
-      await actividadesCronogramaService.update(id, editForm);
+      await actividadesCronogramaService.update(id, payload, tipoEndpoint);
       setSuccess('Actividad actualizada.');
       setEditingId(null);
       setEditForm({});
@@ -179,11 +202,13 @@ function ActividadesContent() {
   };
   const handleDeleteConfirm = async () => {
     if (deleteConfirmId == null) return;
+    const actividad = actividades.find((a) => a.id === deleteConfirmId);
+    const tipoAct = (actividad?.tipoCronograma ?? 'INTERNO') as TipoCronograma;
     setDeleteLoading(true);
     setError('');
     setSuccess('');
     try {
-      await actividadesCronogramaService.delete(deleteConfirmId);
+      await actividadesCronogramaService.delete(deleteConfirmId, tipoAct);
       setSuccess('Actividad eliminada.');
       setEditingId(null);
       setDeleteConfirmId(null);
@@ -272,12 +297,17 @@ function ActividadesContent() {
   const actividadesFiltradas = useMemo(() => {
     return actividades.filter((a) => {
       const matchComponente = componenteIdFilter === '' || a.componenteId === componenteIdFilter;
-      const matchCorte = corteContractualIdFilter === '' || (a.corteContractualId != null && a.corteContractualId === corteContractualIdFilter);
+      const matchTipoActividad = esActividadClienteFilter === '' || (a.tipoCronograma ?? 'INTERNO') === esActividadClienteFilter;
       const matchPlazo = estadoPlazoFilter === '' || (a.estadoActividadPlazo === estadoPlazoFilter);
       const matchEjecucion = estadoEjecucionFilter === '' || (a.estadoActividadEjecucion === estadoEjecucionFilter);
-      return matchComponente && matchCorte && matchPlazo && matchEjecucion;
+      return matchComponente && matchTipoActividad && matchPlazo && matchEjecucion;
     });
-  }, [actividades, componenteIdFilter, corteContractualIdFilter, estadoPlazoFilter, estadoEjecucionFilter]);
+  }, [actividades, componenteIdFilter, esActividadClienteFilter, estadoPlazoFilter, estadoEjecucionFilter]);
+
+  const actividadEdit = useMemo(
+    () => (editingId != null ? actividades.find((a) => a.id === editingId) ?? null : null),
+    [actividades, editingId],
+  );
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -289,8 +319,9 @@ function ActividadesContent() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [componenteIdFilter, corteContractualIdFilter, estadoPlazoFilter, estadoEjecucionFilter, actividadesFiltradas.length]);
+  }, [componenteIdFilter, esActividadClienteFilter, estadoPlazoFilter, estadoEjecucionFilter, actividadesFiltradas.length]);
 
+  if (!puedeAcceder) return null;
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -304,12 +335,12 @@ function ActividadesContent() {
       <div className="app-container">
         <div className="app-page-card">
           <div className="app-page-header">
-            <h1 className="app-page-title">Actividades del Proyecto</h1>
+            <h1 className="app-page-title">Actividades del cronograma</h1>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {puedeCrear && (
                 <button
                   type="button"
-                  onClick={() => { setShowForm(true); setError(''); setSuccess(''); }}
+                  onClick={() => { setShowForm(true); setError(''); setSuccess(''); setFormData((prev) => ({ ...prev, actividadConCliente: false })); }}
                   className="app-btn-primary"
                 >
                   <FiFolderPlus size={20} aria-hidden />
@@ -346,16 +377,15 @@ function ActividadesContent() {
                 </select>
               </div>
               <div className="app-filters-field">
-                <label className="app-filters-label">Filtrar por corte contractual</label>
+                <label className="app-filters-label">¿Es actividad con cliente?</label>
                 <select
-                  value={corteContractualIdFilter}
-                  onChange={(e) => setCorteContractualIdFilter(e.target.value === '' ? '' : Number(e.target.value))}
+                  value={esActividadClienteFilter}
+                  onChange={(e) => setEsActividadClienteFilter((e.target.value === 'INTERNO' || e.target.value === 'CLIENTE') ? e.target.value : '')}
                   className="app-filters-select"
                 >
-                  <option value="">Todos los cortes</option>
-                  {cortesContractuales.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nombre}</option>
-                  ))}
+                  <option value="">Todas</option>
+                  <option value="INTERNO">Solo internas</option>
+                  <option value="CLIENTE">Solo con cliente</option>
                 </select>
               </div>
               <div className="app-filters-field">
@@ -398,8 +428,7 @@ function ActividadesContent() {
                     <tr className="bg-gray-50">
                       <th className="border border-gray-300 px-4 py-3 text-left">Código Actividad</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Componente</th>
-                      <th className="border border-gray-300 px-4 py-3 text-left">Cortes contractuales</th>
-                      <th className="border border-gray-300 px-4 py-3 text-left">Actividad</th>
+                      <th className="border border-gray-300 px-4 py-3 text-left min-w-[220px]">Actividad</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Inicio</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Fin</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Estado plazo</th>
@@ -413,9 +442,8 @@ function ActividadesContent() {
                       <tr key={a.id} className="hover:bg-gray-50">
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.id ?? 'n/a'}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.componenteNombre ?? '-'}</td>
-                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.corteContractualNombre ?? '-'}</td>
-                        <td className="border border-gray-300 px-4 py-3 font-medium text-gray-800 max-w-xs" title={a.actividad}>
-                          <span className="line-clamp-2">{a.actividad}</span>
+                        <td className="border border-gray-300 px-4 py-3 font-medium text-gray-800 min-w-[220px]" title={a.actividad}>
+                          <span className="line-clamp-3">{a.actividad}</span>
                         </td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600 whitespace-nowrap">{(a.fechaInicio && formatFechaDiaMesAnio(String(a.fechaInicio))) || '-'}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600 whitespace-nowrap">{(a.fechaFin && formatFechaDiaMesAnio(String(a.fechaFin))) || '-'}</td>
@@ -427,7 +455,21 @@ function ActividadesContent() {
                               {puedeCrear && (
                                 <ActionIconButton
                                   variant="edit"
-                                  onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
+                                  onClick={() => {
+                                  setEditingId(a.id);
+                                  setEditForm({
+                                    componenteId: a.componenteId,
+                                    corteContractualId: a.corteContractualId ?? undefined,
+                                    actividad: a.actividad,
+                                    fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '',
+                                    fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '',
+                                    tipoEleccion: a.tipoEleccion,
+                                    usuarioId: a.usuarioId,
+                                    estadoActividadPlazo: a.estadoActividadPlazo,
+                                    estadoActividadEjecucion: a.estadoActividadEjecucion,
+                                    tipoCronograma: a.tipoCronograma ?? 'INTERNO',
+                                  });
+                                }}
                                 />
                               )}
                               {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />}
@@ -490,7 +532,21 @@ function ActividadesContent() {
                       {puedeCrear && (
                         <ActionIconButton
                           variant="edit"
-                          onClick={() => { setEditingId(a.id); setEditForm({ componenteId: a.componenteId, corteContractualId: a.corteContractualId ?? undefined, actividad: a.actividad, fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '', fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '', tipoEleccion: a.tipoEleccion, usuarioId: a.usuarioId, estadoActividadPlazo: a.estadoActividadPlazo, estadoActividadEjecucion: a.estadoActividadEjecucion }); }}
+                          onClick={() => {
+                            setEditingId(a.id);
+                            setEditForm({
+                              componenteId: a.componenteId,
+                              corteContractualId: a.corteContractualId ?? undefined,
+                              actividad: a.actividad,
+                              fechaInicio: (a.fechaInicio && String(a.fechaInicio).slice(0, 10)) || '',
+                              fechaFin: (a.fechaFin && String(a.fechaFin).slice(0, 10)) || '',
+                              tipoEleccion: a.tipoEleccion,
+                              usuarioId: a.usuarioId,
+                              estadoActividadPlazo: a.estadoActividadPlazo,
+                              estadoActividadEjecucion: a.estadoActividadEjecucion,
+                              tipoCronograma: a.tipoCronograma,
+                            });
+                          }}
                         />
                       )}
                       {puedeEliminar && <ActionIconButton variant="delete" onClick={() => handleDeleteClick(a.id)} />}
@@ -664,6 +720,18 @@ function ActividadesContent() {
                     ))}
                   </select>
                 </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="actividad-con-cliente"
+                    checked={!!formData.actividadConCliente}
+                    onChange={(e) => setFormData({ ...formData, actividadConCliente: e.target.checked })}
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="actividad-con-cliente" className="text-sm font-medium text-gray-700">
+                    Es una actividad con cliente
+                  </label>
+                </div>
               </form>
         </Modal>
 
@@ -770,6 +838,23 @@ function ActividadesContent() {
                       <option key={op} value={op}>{op}</option>
                     ))}
                   </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="edit-actividad-con-cliente"
+                    checked={(editForm.tipoCronograma ?? actividadEdit?.tipoCronograma ?? 'INTERNO') === 'CLIENTE'}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        tipoCronograma: e.target.checked ? 'CLIENTE' : 'INTERNO',
+                      })
+                    }
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="edit-actividad-con-cliente" className="text-sm font-medium text-gray-700">
+                    Es una actividad con cliente
+                  </label>
                 </div>
               </div>
               {/* Footer con botones */}
@@ -942,7 +1027,7 @@ function ActividadesContent() {
 
 export default function ActividadesPage() {
   return (
-    <ProtectedRoute moduleCode="CRONOGRAMA_INTERNO" requiredRole="CONSULTA">
+    <ProtectedRoute>
       <ActividadesContent />
     </ProtectedRoute>
   );

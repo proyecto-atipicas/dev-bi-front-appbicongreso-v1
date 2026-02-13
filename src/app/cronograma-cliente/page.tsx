@@ -7,7 +7,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 function CronogramaClienteRedirect() {
   const router = useRouter();
   useEffect(() => {
-    router.replace('/cronograma-cliente/actividades');
+    router.replace('/cronograma/actividades?tipo=CLIENTE');
   }, [router]);
   return (
     <div className="flex items-center justify-center min-h-[calc(100vh-80px)]">

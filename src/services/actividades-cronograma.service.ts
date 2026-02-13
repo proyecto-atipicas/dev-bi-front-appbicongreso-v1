@@ -36,7 +36,8 @@ export const actividadesCronogramaService = {
 
   async create(data: CreateActividadCronogramaRequest, tipo?: TipoCronograma): Promise<ActividadCronograma> {
     try {
-      const payload = tipo === 'CLIENTE' ? { ...data, tipoCronograma: 'CLIENTE' as const } : data;
+      const tipoCronograma = data.tipoCronograma ?? (tipo === 'CLIENTE' ? 'CLIENTE' : 'INTERNO');
+      const payload = { ...data, tipoCronograma };
       const response = await api.post<ActividadCronograma>(basePath(tipo), payload);
       return response.data;
     } catch (error) {

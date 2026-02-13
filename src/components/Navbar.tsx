@@ -25,7 +25,7 @@ import {
 } from 'react-icons/fi';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
-type NavLinkItem = { href: string; label: string; icon: IconType; moduleCode: string };
+type NavLinkItem = { href: string; label: string; icon: IconType; moduleCode: string; moduleCodes?: string[] };
 type NavGroup = { id: string; label: string; icon: IconType; moduleCodes: string[]; children: NavLinkItem[] };
 type NavSingle = { id: string; href: string; label: string; icon: IconType; moduleCode: string };
 type NavItem = NavGroup | NavSingle;
@@ -109,22 +109,13 @@ export default function Navbar() {
     },
     {
       id: 'cronograma',
-      label: 'Cronograma interno',
+      label: 'Cronograma',
       icon: FiList,
-      moduleCodes: ['CRONOGRAMA_INTERNO'],
+      moduleCodes: ['CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'],
       children: [
-        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_INTERNO' },
-        { href: '/cronograma/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_INTERNO' },
-      ],
-    },
-    {
-      id: 'cronograma-cliente',
-      label: 'Cronograma cliente',
-      icon: FiList,
-      moduleCodes: ['CRONOGRAMA_CLIENTE'],
-      children: [
-        { href: '/cronograma-cliente/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_CLIENTE' },
-        { href: '/cronograma-cliente/seguimiento', label: 'Seguimiento', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_CLIENTE' },
+        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_INTERNO', moduleCodes: ['CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'] },
+        { href: '/cronograma/seguimiento', label: 'Seguimiento interno', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_INTERNO' },
+        { href: '/cronograma-cliente/seguimiento', label: 'Seguimiento cliente', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_CLIENTE' },
       ],
     },
     {
@@ -215,7 +206,7 @@ export default function Navbar() {
                     </button>
                     {open && (
                       <div className="absolute left-0 top-full mt-1 py-2 min-w-[200px] bg-white rounded-xl shadow-lg border border-gray-100 z-50 animate-fade-in">
-                        {item.children.filter((child) => canAccessModule(child.moduleCode, 'CONSULTA')).map((child) => {
+                        {item.children.filter((child) => (child.moduleCodes ? child.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA')) : canAccessModule(child.moduleCode, 'CONSULTA'))).map((child) => {
                           const ChildIcon = child.icon;
                           const childActive = isActive(child.href);
                           return (
@@ -363,7 +354,7 @@ export default function Navbar() {
                       </button>
                       {open && (
                         <div className="pl-4 pr-2 pb-2 flex flex-col gap-1">
-                          {item.children.filter((child) => canAccessModule(child.moduleCode, 'CONSULTA')).map((child) => {
+                          {item.children.filter((child) => (child.moduleCodes ? child.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA')) : canAccessModule(child.moduleCode, 'CONSULTA'))).map((child) => {
                             const ChildIcon = child.icon;
                             const childActive = isActive(child.href);
                             return (
