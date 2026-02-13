@@ -14,7 +14,7 @@ import {
 import { DiviDepartamento } from '@/types/divi-departamento';
 import { DiviMunicipio } from '@/types/divi-municipio';
 import { FiX, FiSave, FiFileText, FiEdit, FiUploadCloud, FiTrash2 } from 'react-icons/fi';
-import { documentosService } from '@/services/documentos.service';
+import { documentosService, Documento } from '@/services/documentos.service';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -22,6 +22,7 @@ import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 
 const ITEMS_PER_PAGE = 10;
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 const OPCIONES_CONEX = ['Sí', 'No', 'Intermitente'] as const;
 
 const emptyForm: CreateSedeNovedadRequest = {
@@ -56,6 +57,8 @@ export default function SedesNovedadesPage() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [existingDocs, setExistingDocs] = useState<Documento[]>([]);
+  const [deletingDocId, setDeletingDocId] = useState<number | null>(null);
   const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
   const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
   const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
@@ -94,7 +97,7 @@ export default function SedesNovedadesPage() {
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
 
-  const handleOpenModal = useCallback((item?: SedeNovedad) => {
+  const handleOpenModal = useCallback(async (item?: SedeNovedad) => {
     if (item) {
       setEditingItem(item);
       setFormData({
@@ -110,10 +113,17 @@ export default function SedesNovedadesPage() {
         urlFotoEvidencia: item.urlFotoEvidencia ?? '',
         observaciones: item.observaciones ?? '',
       });
+      try {
+        const docs = await documentosService.getByReference('sedes_novedades', item.id);
+        setExistingDocs(Array.isArray(docs) ? docs : []);
+      } catch {
+        setExistingDocs([]);
+      }
     } else {
       setEditingItem(null);
       const hoy = new Date().toISOString().slice(0, 10);
       setFormData({ ...emptyForm, fecha: hoy });
+      setExistingDocs([]);
     }
     setSelectedFiles([]);
     setShowModal(true);
@@ -133,23 +143,52 @@ export default function SedesNovedadesPage() {
     setShowModal(false);
     setEditingItem(null);
     setSelectedFiles([]);
+    setExistingDocs([]);
     setError('');
     setSuccess('');
   }, []);
 
   const MAX_FILES = 3;
 
+  const totalFilesCount = existingDocs.length + selectedFiles.length;
+
   const handleFileSelect = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const newFiles = Array.from(files);          // capturar antes de que se limpie el FileList
+    const newFiles = Array.from(files);
+    const rejected: string[] = [];
+    const valid: File[] = [];
+    for (const f of newFiles) {
+      if (f.size > MAX_FILE_SIZE) {
+        rejected.push(f.name);
+      } else {
+        valid.push(f);
+      }
+    }
+    if (rejected.length > 0) {
+      setError(`Los siguientes archivos superan el límite de 10 MB y no se agregaron: ${rejected.join(', ')}`);
+    }
+    if (valid.length === 0) return;
     setSelectedFiles((prev) => {
-      const combined = [...prev, ...newFiles];
-      return combined.slice(0, MAX_FILES);
+      const slotsAvailable = MAX_FILES - existingDocs.length - prev.length;
+      if (slotsAvailable <= 0) return prev;
+      return [...prev, ...valid.slice(0, slotsAvailable)];
     });
-  }, []);
+  }, [existingDocs.length]);
 
   const handleRemoveFile = useCallback((index: number) => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleDeleteExistingDoc = useCallback(async (docId: number) => {
+    setDeletingDocId(docId);
+    try {
+      await documentosService.deleteById(docId);
+      setExistingDocs((prev) => prev.filter((d) => d.id !== docId));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el documento');
+    } finally {
+      setDeletingDocId(null);
+    }
   }, []);
 
   const formatFileSize = (bytes: number) => {
@@ -163,6 +202,13 @@ export default function SedesNovedadesPage() {
       e.preventDefault();
       setError('');
       setSuccess('');
+
+      // Validar que haya al menos 1 archivo (nuevo o existente)
+      if (existingDocs.length + selectedFiles.length === 0) {
+        setError('Debe adjuntar al menos un archivo de evidencia.');
+        return;
+      }
+
       const payload = {
         fecha: formData.fecha.trim(),
         nombreColaborador: formData.nombreColaborador.trim(),
@@ -210,7 +256,7 @@ export default function SedesNovedadesPage() {
         setError(err instanceof Error ? err.message : 'Error al guardar');
       }
     },
-    [editingItem, formData, selectedFiles, handleCloseModal, loadData]
+    [editingItem, formData, selectedFiles, existingDocs.length, handleCloseModal, loadData]
   );
 
   const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
@@ -562,11 +608,11 @@ export default function SedesNovedadesPage() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">
-                Evidencias (fotos, videos o documentos) — máx. {MAX_FILES} archivos
+                Evidencias (fotos, videos o documentos) — máx. {MAX_FILES} archivos, 10 MB c/u *
               </label>
 
               {/* Zona de arrastrar / seleccionar archivos */}
-              {selectedFiles.length < MAX_FILES && (
+              {totalFilesCount < MAX_FILES && (
                 <label
                   className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors"
                   onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -581,7 +627,7 @@ export default function SedesNovedadesPage() {
                     Arrastra archivos aquí o <span className="text-blue-600 font-medium">selecciona</span>
                   </span>
                   <span className="text-xs text-gray-400 mt-0.5">
-                    {selectedFiles.length}/{MAX_FILES} archivos
+                    {totalFilesCount}/{MAX_FILES} archivos
                   </span>
                   <input
                     type="file"
@@ -596,9 +642,43 @@ export default function SedesNovedadesPage() {
                 </label>
               )}
 
-              {/* Lista de archivos seleccionados */}
-              {selectedFiles.length > 0 && (
+              {/* Lista de archivos existentes (guardados en el servidor) */}
+              {existingDocs.length > 0 && (
                 <ul className="mt-2 space-y-1">
+                  {existingDocs.map((doc) => (
+                    <li
+                      key={`existing-${doc.id}`}
+                      className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FiFileText className="text-green-600 shrink-0" size={16} />
+                        <span className="truncate">{doc.nombreOriginal || doc.nombreArchivo}</span>
+                        <span className="text-xs text-gray-400 shrink-0">
+                          ({formatFileSize(doc.tamanio ?? 0)})
+                        </span>
+                        <span className="text-xs text-green-600 shrink-0 font-medium">Guardado</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExistingDoc(doc.id)}
+                        disabled={deletingDocId === doc.id}
+                        className="text-red-400 hover:text-red-600 ml-2 shrink-0 disabled:opacity-50"
+                        title="Eliminar archivo"
+                      >
+                        {deletingDocId === doc.id ? (
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
+                        ) : (
+                          <FiTrash2 size={16} />
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* Lista de archivos nuevos seleccionados */}
+              {selectedFiles.length > 0 && (
+                <ul className={`${existingDocs.length > 0 ? 'mt-1' : 'mt-2'} space-y-1`}>
                   {selectedFiles.map((file, idx) => (
                     <li
                       key={`${file.name}-${idx}`}
@@ -610,6 +690,7 @@ export default function SedesNovedadesPage() {
                         <span className="text-xs text-gray-400 shrink-0">
                           ({formatFileSize(file.size)})
                         </span>
+                        <span className="text-xs text-blue-500 shrink-0 font-medium">Nuevo</span>
                       </div>
                       <button
                         type="button"
@@ -622,6 +703,13 @@ export default function SedesNovedadesPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {/* Indicador cuando se alcanzó el máximo */}
+              {totalFilesCount >= MAX_FILES && (
+                <p className="text-xs text-amber-600 mt-1">
+                  Se alcanzó el límite de {MAX_FILES} archivos. Elimine uno para agregar otro.
+                </p>
               )}
             </div>
             <div>
