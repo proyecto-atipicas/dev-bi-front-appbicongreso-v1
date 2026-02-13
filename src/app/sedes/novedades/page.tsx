@@ -13,7 +13,8 @@ import {
 } from '@/types/sede-novedad';
 import { DiviDepartamento } from '@/types/divi-departamento';
 import { DiviMunicipio } from '@/types/divi-municipio';
-import { FiX, FiSave, FiFileText, FiEdit } from 'react-icons/fi';
+import { FiX, FiSave, FiFileText, FiEdit, FiUploadCloud, FiTrash2 } from 'react-icons/fi';
+import { documentosService } from '@/services/documentos.service';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -53,6 +54,8 @@ export default function SedesNovedadesPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
   const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
   const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
@@ -112,6 +115,7 @@ export default function SedesNovedadesPage() {
       const hoy = new Date().toISOString().slice(0, 10);
       setFormData({ ...emptyForm, fecha: hoy });
     }
+    setSelectedFiles([]);
     setShowModal(true);
     setError('');
     setSuccess('');
@@ -128,9 +132,31 @@ export default function SedesNovedadesPage() {
   const handleCloseModal = useCallback(() => {
     setShowModal(false);
     setEditingItem(null);
+    setSelectedFiles([]);
     setError('');
     setSuccess('');
   }, []);
+
+  const MAX_FILES = 3;
+
+  const handleFileSelect = useCallback((files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const newFiles = Array.from(files);          // capturar antes de que se limpie el FileList
+    setSelectedFiles((prev) => {
+      const combined = [...prev, ...newFiles];
+      return combined.slice(0, MAX_FILES);
+    });
+  }, []);
+
+  const handleRemoveFile = useCallback((index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -151,20 +177,40 @@ export default function SedesNovedadesPage() {
         observaciones: formData.observaciones?.trim() || undefined,
       };
       try {
+        let savedId: number;
         if (editingItem) {
-          await sedesNovedadesService.update(editingItem.id, payload as UpdateSedeNovedadRequest);
+          const updated = await sedesNovedadesService.update(editingItem.id, payload as UpdateSedeNovedadRequest);
+          savedId = updated?.id ?? editingItem.id;
           setSuccess('Novedad actualizada correctamente');
         } else {
-          await sedesNovedadesService.create(payload);
+          const created = await sedesNovedadesService.create(payload);
+          savedId = created.id;
           setSuccess('Novedad creada correctamente');
         }
+
+        // Subir archivos adjuntos si hay seleccionados
+        if (selectedFiles.length > 0) {
+          try {
+            setUploadingFiles(true);
+            await documentosService.uploadMultiple(selectedFiles, savedId, 'sedes_novedades');
+          } catch (uploadErr: unknown) {
+            const uploadMsg = uploadErr instanceof Error ? uploadErr.message : 'Error al subir archivos';
+            setError(`Registro guardado, pero hubo un error al subir evidencias: ${uploadMsg}`);
+            setUploadingFiles(false);
+            loadData();
+            return;
+          } finally {
+            setUploadingFiles(false);
+          }
+        }
+
         handleCloseModal();
         loadData();
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Error al guardar');
       }
     },
-    [editingItem, formData, handleCloseModal, loadData]
+    [editingItem, formData, selectedFiles, handleCloseModal, loadData]
   );
 
   const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
@@ -396,15 +442,26 @@ export default function SedesNovedadesPage() {
               <button
                 type="submit"
                 form="form-sedes-novedades"
-                className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+                disabled={uploadingFiles}
+                className="flex-1 app-btn-primary flex items-center justify-center gap-2 disabled:opacity-60"
               >
-                <FiSave size={18} />
-                {editingItem ? 'Actualizar' : 'Crear'}
+                {uploadingFiles ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                    Subiendo archivos…
+                  </>
+                ) : (
+                  <>
+                    <FiSave size={18} />
+                    {editingItem ? 'Actualizar' : 'Crear'}
+                  </>
+                )}
               </button>
               <button
                 type="button"
                 onClick={handleCloseModal}
-                className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+                disabled={uploadingFiles}
+                className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <FiX size={18} />
                 Cancelar
@@ -504,14 +561,68 @@ export default function SedesNovedadesPage() {
               ))}
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">URL fotografía / evidencia</label>
-              <input
-                type="url"
-                value={formData.urlFotoEvidencia ?? ''}
-                onChange={(e) => setFormData({ ...formData, urlFotoEvidencia: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="https://drive.google.com/..."
-              />
+              <label className="block text-sm font-medium mb-1">
+                Evidencias (fotos, videos o documentos) — máx. {MAX_FILES} archivos
+              </label>
+
+              {/* Zona de arrastrar / seleccionar archivos */}
+              {selectedFiles.length < MAX_FILES && (
+                <label
+                  className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors"
+                  onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleFileSelect(e.dataTransfer.files);
+                  }}
+                >
+                  <FiUploadCloud className="text-gray-400 mb-1" size={28} />
+                  <span className="text-sm text-gray-500">
+                    Arrastra archivos aquí o <span className="text-blue-600 font-medium">selecciona</span>
+                  </span>
+                  <span className="text-xs text-gray-400 mt-0.5">
+                    {selectedFiles.length}/{MAX_FILES} archivos
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    className="hidden"
+                    accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                    onChange={(e) => {
+                      handleFileSelect(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+
+              {/* Lista de archivos seleccionados */}
+              {selectedFiles.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {selectedFiles.map((file, idx) => (
+                    <li
+                      key={`${file.name}-${idx}`}
+                      className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FiFileText className="text-blue-500 shrink-0" size={16} />
+                        <span className="truncate">{file.name}</span>
+                        <span className="text-xs text-gray-400 shrink-0">
+                          ({formatFileSize(file.size)})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFile(idx)}
+                        className="text-red-400 hover:text-red-600 ml-2 shrink-0"
+                        title="Quitar archivo"
+                      >
+                        <FiTrash2 size={16} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Observaciones</label>
