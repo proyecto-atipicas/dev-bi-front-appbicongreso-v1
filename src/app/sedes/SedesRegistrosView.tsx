@@ -14,6 +14,7 @@ import { DiviDepartamento } from '@/types/divi-departamento';
 import { DiviMunicipio } from '@/types/divi-municipio';
 import { FiX, FiSave, FiMapPin, FiEdit, FiUploadCloud, FiTrash2, FiFileText } from 'react-icons/fi';
 import { documentosService } from '@/services/documentos.service';
+import { getFechaHoyColombia, formatFechaColombia } from '@/lib/date-colombia';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -238,7 +239,6 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     }
   }, [deleteConfirmId, loadData]);
 
-  const formatFecha = (s: string | null) => (s ? s.slice(0, 10) : '—');
 
   if (loading) {
     return (
@@ -349,7 +349,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="border border-gray-300 px-4 py-3 font-medium">
-                        {formatFecha(item.fecha)}
+                        {formatFechaColombia(item.fecha)}
                       </td>
                       <td className="border border-gray-300 px-4 py-3">{item.nombreColaborador || '—'}</td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600">
@@ -412,7 +412,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
                     <h3 className="font-semibold text-gray-800">
                       {item.nombreColaborador || '—'}
                     </h3>
-                    <span className="text-xs text-gray-500">{formatFecha(item.fecha)}</span>
+                    <span className="text-xs text-gray-500">{formatFechaColombia(item.fecha)}</span>
                   </div>
                   <p className="text-sm text-gray-600 mb-1">
                         {item.nombreDepartamento || item.codigoDepartamento || '—'}
@@ -505,12 +505,15 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Fecha *</label>
+              <input type="hidden" name="fecha" value={formData.fecha} />
               <input
-                type="date"
-                value={formData.fecha}
-                onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
-                required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                type="text"
+                readOnly
+                disabled
+                value={formatFechaColombia(formData.fecha)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-200 text-gray-700 cursor-not-allowed"
+                tabIndex={-1}
+                aria-readonly="true"
               />
             </div>
             <div>
