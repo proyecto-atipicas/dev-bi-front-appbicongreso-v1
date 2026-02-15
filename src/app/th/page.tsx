@@ -11,7 +11,8 @@ import {
   UpdateThRegistroRequest,
 } from '@/types/th-registro';
 import { DiviDepartamento } from '@/types/divi-departamento';
-import { FiX, FiSave, FiUserPlus, FiEdit } from 'react-icons/fi';
+import { FiX, FiSave, FiUserPlus, FiEdit, FiUploadCloud, FiTrash2, FiFileText } from 'react-icons/fi';
+import { documentosService, Documento } from '@/services/documentos.service';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
@@ -19,6 +20,8 @@ import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 
 const ITEMS_PER_PAGE = 10;
+const MAX_FILES = 1;
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 const OPCIONES_TIPO = [
   'Apoyo territorio',
@@ -59,6 +62,11 @@ function ThPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [existingDocs, setExistingDocs] = useState<Documento[]>([]);
+  const [deletingDocId, setDeletingDocId] = useState<number | null>(null);
+  const [fileValidationError, setFileValidationError] = useState('');
 
   const [filterTipo, setFilterTipo] = useState('');
   const [filterDepartamento, setFilterDepartamento] = useState('');
@@ -131,7 +139,7 @@ function ThPageContent() {
     setCurrentPage(1);
   }, []);
 
-  const handleOpenModal = useCallback((item?: ThRegistro) => {
+  const handleOpenModal = useCallback(async (item?: ThRegistro) => {
     if (item) {
       setEditingItem(item);
       setFormData({
@@ -147,21 +155,76 @@ function ThPageContent() {
         urlHojaVida: item.urlHojaVida ?? '',
         observaciones: item.observaciones ?? '',
       });
+      try {
+        const docs = await documentosService.getByReference('th_registros', item.id);
+        setExistingDocs(Array.isArray(docs) ? docs : []);
+      } catch {
+        setExistingDocs([]);
+      }
     } else {
       setEditingItem(null);
       setFormData(emptyForm);
+      setExistingDocs([]);
     }
+    setSelectedFiles([]);
     setShowModal(true);
     setError('');
     setSuccess('');
+    setFileValidationError('');
   }, []);
 
   const handleCloseModal = useCallback(() => {
     setShowModal(false);
     setEditingItem(null);
+    setSelectedFiles([]);
+    setExistingDocs([]);
+    setFileValidationError('');
     setError('');
     setSuccess('');
   }, []);
+
+  const totalFilesCount = existingDocs.length + selectedFiles.length;
+
+  const handleFileSelect = useCallback((files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    if (file.type !== 'application/pdf') {
+      setError('Solo se permiten archivos en formato PDF.');
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setError(`El archivo "${file.name}" supera el límite de 10 MB.`);
+      return;
+    }
+    setFileValidationError('');
+    setSelectedFiles((prev) => {
+      const slotsAvailable = MAX_FILES - existingDocs.length - prev.length;
+      if (slotsAvailable <= 0) return prev;
+      return [file];
+    });
+  }, [existingDocs.length]);
+
+  const handleRemoveFile = useCallback(() => {
+    setSelectedFiles([]);
+  }, []);
+
+  const handleDeleteExistingDoc = useCallback(async (docId: number) => {
+    setDeletingDocId(docId);
+    try {
+      await documentosService.deleteById(docId);
+      setExistingDocs((prev) => prev.filter((d) => d.id !== docId));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el documento');
+    } finally {
+      setDeletingDocId(null);
+    }
+  }, []);
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -173,6 +236,13 @@ function ThPageContent() {
         setError('El número de documento es requerido y debe ser mayor a 0');
         return;
       }
+      // Validar que haya al menos 1 archivo (nuevo o existente)
+      if (existingDocs.length + selectedFiles.length === 0) {
+        setFileValidationError('Debe adjuntar la hoja de vida en formato PDF.');
+        return;
+      }
+      setFileValidationError('');
+
       const payload = {
         tipo: formData.tipo.trim(),
         nombreRecurso: formData.nombreRecurso.trim(),
@@ -183,16 +253,34 @@ function ThPageContent() {
         correo: formData.correo?.trim() || undefined,
         estadoDocumentacion: formData.estadoDocumentacion?.trim() || undefined,
         estadoContrato: formData.estadoContrato?.trim() || undefined,
-        urlHojaVida: formData.urlHojaVida?.trim() || undefined,
+        urlHojaVida: formData.urlHojaVida?.trim() || 'Realizar consulta en tabla de documentos, para obtener enlace del archivo alojado en el S3',
         observaciones: formData.observaciones?.trim() || undefined,
       };
       try {
+        let savedId: number;
         if (editingItem) {
-          await thRegistrosService.update(editingItem.id, payload as UpdateThRegistroRequest);
+          const updated = await thRegistrosService.update(editingItem.id, payload as UpdateThRegistroRequest);
+          savedId = updated?.id ?? editingItem.id;
           setSuccess('Registro actualizado correctamente');
         } else {
-          await thRegistrosService.create(payload);
+          const created = await thRegistrosService.create(payload);
+          savedId = created.id;
           setSuccess('Registro creado correctamente');
+        }
+        // Subir archivo adjunto si hay seleccionado
+        if (selectedFiles.length > 0) {
+          try {
+            setUploadingFiles(true);
+            await documentosService.uploadMultiple(selectedFiles, savedId, 'th_registros');
+          } catch (uploadErr: unknown) {
+            const uploadMsg = uploadErr instanceof Error ? uploadErr.message : 'Error al subir archivo';
+            setError(`Registro guardado, pero hubo un error al subir la hoja de vida: ${uploadMsg}`);
+            setUploadingFiles(false);
+            loadData();
+            return;
+          } finally {
+            setUploadingFiles(false);
+          }
         }
         handleCloseModal();
         loadData();
@@ -200,7 +288,7 @@ function ThPageContent() {
         setError(err instanceof Error ? err.message : 'Error al guardar');
       }
     },
-    [editingItem, formData, handleCloseModal, loadData]
+    [editingItem, formData, selectedFiles, existingDocs.length, handleCloseModal, loadData]
   );
 
   const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
@@ -450,15 +538,26 @@ function ThPageContent() {
             <button
               type="submit"
               form="form-th"
-              className="flex-1 app-btn-primary flex items-center justify-center gap-2"
+              disabled={uploadingFiles}
+              className="flex-1 app-btn-primary flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              <FiSave size={18} />
-              {editingItem ? 'Actualizar' : 'Crear'}
+              {uploadingFiles ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                  Subiendo archivo…
+                </>
+              ) : (
+                <>
+                  <FiSave size={18} />
+                  {editingItem ? 'Actualizar' : 'Crear'}
+                </>
+              )}
             </button>
             <button
               type="button"
               onClick={handleCloseModal}
-              className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2"
+              disabled={uploadingFiles}
+              className="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <FiX size={18} />
               Cancelar
@@ -590,14 +689,112 @@ function ThPageContent() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">URL hoja de vida</label>
-            <input
-              type="url"
-              value={formData.urlHojaVida ?? ''}
-              onChange={(e) => setFormData({ ...formData, urlHojaVida: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="https://..."
-            />
+            <label className="block text-sm font-medium mb-1">
+              Hoja de vida (PDF) — máx. 1 archivo, 10 MB *
+            </label>
+            {fileValidationError && (
+              <p className="text-sm text-red-600 mb-1">{fileValidationError}</p>
+            )}
+
+            {/* Zona de arrastrar / seleccionar archivo */}
+            {totalFilesCount < MAX_FILES && (
+              <label
+                className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors"
+                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleFileSelect(e.dataTransfer.files);
+                }}
+              >
+                <FiUploadCloud className="text-gray-400 mb-1" size={28} />
+                <span className="text-sm text-gray-500">
+                  Arrastra el archivo aquí o <span className="text-blue-600 font-medium">selecciona</span>
+                </span>
+                <span className="text-xs text-gray-400 mt-0.5">
+                  Solo PDF — {totalFilesCount}/{MAX_FILES} archivo
+                </span>
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => {
+                    handleFileSelect(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+
+            {/* Documento existente (guardado en el servidor) */}
+            {existingDocs.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {existingDocs.map((doc) => (
+                  <li
+                    key={`existing-${doc.id}`}
+                    className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FiFileText className="text-green-600 shrink-0" size={16} />
+                      <span className="truncate">{doc.nombreOriginal || doc.nombreArchivo}</span>
+                      <span className="text-xs text-gray-400 shrink-0">
+                        ({formatFileSize(doc.tamanio ?? 0)})
+                      </span>
+                      <span className="text-xs text-green-600 shrink-0 font-medium">Guardado</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteExistingDoc(doc.id)}
+                      disabled={deletingDocId === doc.id}
+                      className="text-red-400 hover:text-red-600 ml-2 shrink-0 disabled:opacity-50"
+                      title="Eliminar archivo"
+                    >
+                      {deletingDocId === doc.id ? (
+                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
+                      ) : (
+                        <FiTrash2 size={16} />
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/* Archivo nuevo seleccionado */}
+            {selectedFiles.length > 0 && (
+              <ul className={`${existingDocs.length > 0 ? 'mt-1' : 'mt-2'} space-y-1`}>
+                {selectedFiles.map((file, idx) => (
+                  <li
+                    key={`${file.name}-${idx}`}
+                    className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FiFileText className="text-blue-500 shrink-0" size={16} />
+                      <span className="truncate">{file.name}</span>
+                      <span className="text-xs text-gray-400 shrink-0">
+                        ({formatFileSize(file.size)})
+                      </span>
+                      <span className="text-xs text-blue-500 shrink-0 font-medium">Nuevo</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFile()}
+                      className="text-red-400 hover:text-red-600 ml-2 shrink-0"
+                      title="Quitar archivo"
+                    >
+                      <FiTrash2 size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/* Indicador cuando se alcanzó el máximo */}
+            {totalFilesCount >= MAX_FILES && (
+              <p className="text-xs text-amber-600 mt-1">
+                Ya tiene un archivo cargado. Elimínelo para subir otro.
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Observaciones</label>
