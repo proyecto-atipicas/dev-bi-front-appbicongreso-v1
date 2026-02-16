@@ -560,6 +560,22 @@
   animation: scaleIn 0.2s ease-out;
 }
 
+/* Animación de entrada para el menú móvil */
+@keyframes mobileMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-mobile-menu-in {
+  animation: mobileMenuIn 0.25s ease-out;
+}
+
 .fade-in {
   animation: fadeIn 0.3s ease-out;
 }
