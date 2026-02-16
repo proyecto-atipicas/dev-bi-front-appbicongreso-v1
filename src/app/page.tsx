@@ -63,7 +63,7 @@ function HomePageContent() {
       bgColor: 'bg-orange-50',
       iconColor: 'text-orange-600',
     }] : []),
-    ...(canAccessModule('CRONOGRAMA_INTERNO', 'CONSULTA') ? [
+    ...(canAccessModule('CRONOGRAMA_ACTIVIDADES', 'CONSULTA') || canAccessModule('CRONOGRAMA_INTERNO', 'CONSULTA') ? [
       { href: '/cronograma/actividades', label: 'Actividades', description: 'Crear y gestionar actividades del cronograma', icon: FiList, color: 'from-teal-500 to-teal-600', bgColor: 'bg-teal-50', iconColor: 'text-teal-600' },
       { href: '/cronograma/seguimiento', label: 'Seguimiento', description: 'Ver cronograma en vista Gantt', icon: FiTrendingUp, color: 'from-cyan-500 to-cyan-600', bgColor: 'bg-cyan-50', iconColor: 'text-cyan-600' },
     ] : []),
@@ -74,7 +74,7 @@ function HomePageContent() {
       icon: FiCheckCircle,
       text: isSuperUser
         ? 'Acceso completo al sistema'
-        : canAccessModule('SEGUIMIENTO_KPIS', 'AGENTE') || canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE') || canAccessModule('REGISTROS_MEDIOS', 'AGENTE')
+        : canAccessModule('SEGUIMIENTO_KPIS', 'AGENTE') || canAccessModule('CRONOGRAMA_ACTIVIDADES', 'AGENTE') || canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE') || canAccessModule('REGISTROS_MEDIOS', 'AGENTE')
         ? 'Puedes diligenciar información'
         : 'Puedes consultar reportes',
       color: 'text-green-600',

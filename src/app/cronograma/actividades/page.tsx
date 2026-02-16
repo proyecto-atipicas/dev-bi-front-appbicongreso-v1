@@ -92,6 +92,7 @@ function ActividadesContent() {
     evidenciaUrl: '',
     fechaRecepcionEvidencia: '',
     fechaEvidenciaFinalizada: '',
+    observacionesHallazgos: '',
     tramitadaPorUsuarioId: undefined,
   });
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
@@ -106,23 +107,31 @@ function ActividadesContent() {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [fileValidationError, setFileValidationError] = useState('');
 
-  const puedeCrear = canAccessModule('CRONOGRAMA_INTERNO', 'ADMIN') || canAccessModule('CRONOGRAMA_CLIENTE', 'ADMIN');
+  // ADMIN: crear, editar, eliminar actividades y reportar avance
+  const puedeCrear =
+    canAccessModule('CRONOGRAMA_ACTIVIDADES', 'ADMIN') ||
+    canAccessModule('CRONOGRAMA_INTERNO', 'ADMIN') ||
+    canAccessModule('CRONOGRAMA_CLIENTE', 'ADMIN');
   const puedeEliminar = puedeCrear;
+  // AGENTE o ADMIN: pueden reportar avance. CONSULTA solo ve.
+  const puedeReportarAvance =
+    canAccessModule('CRONOGRAMA_ACTIVIDADES', 'AGENTE') ||
+    canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE') ||
+    canAccessModule('CRONOGRAMA_CLIENTE', 'AGENTE');
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-      const [actInterno, actCliente, compData, cortesData, usersData] = await Promise.all([
-        actividadesCronogramaService.getAll(undefined, 'INTERNO'),
-        actividadesCronogramaService.getAll(undefined, 'CLIENTE'),
+      // Una sola llamada con tipo=all devuelve todas las actividades (INTERNO + CLIENTE); admin y super usuario ven las mismas.
+      const [listActividades, compData, cortesData, usersData] = await Promise.all([
+        actividadesCronogramaService.getAll(undefined, 'all'),
         componentsService.getAll(),
         cortesContractualesService.getAll().catch(() => []),
         usersService.getAll().catch(() => []),
       ]);
-      const listInterno = Array.isArray(actInterno) ? actInterno : [];
-      const listCliente = Array.isArray(actCliente) ? actCliente : [];
-      setActividades([...listInterno, ...listCliente].sort((a, b) => b.id - a.id));
+      const list = Array.isArray(listActividades) ? listActividades : [];
+      setActividades(list.sort((a, b) => b.id - a.id));
       setComponents(Array.isArray(compData) ? compData.filter((c) => c.activo) : []);
       setCortesContractuales(Array.isArray(cortesData) ? cortesData.filter((c) => c.activo) : []);
       setUsers(Array.isArray(usersData) ? usersData.filter((u) => u.activo) : []);
@@ -139,7 +148,9 @@ function ActividadesContent() {
   }, [loadData]);
 
   const puedeAcceder =
-    canAccessModule('CRONOGRAMA_INTERNO', 'CONSULTA') || canAccessModule('CRONOGRAMA_CLIENTE', 'CONSULTA');
+    canAccessModule('CRONOGRAMA_ACTIVIDADES', 'CONSULTA') ||
+    canAccessModule('CRONOGRAMA_INTERNO', 'CONSULTA') ||
+    canAccessModule('CRONOGRAMA_CLIENTE', 'CONSULTA');
   useEffect(() => {
     if (!puedeAcceder && !loading) router.replace('/');
   }, [puedeAcceder, loading, router]);
@@ -247,6 +258,7 @@ function ActividadesContent() {
       evidenciaUrl: '',
       fechaRecepcionEvidencia: '',
       fechaEvidenciaFinalizada: '',
+      observacionesHallazgos: '',
       tramitadaPorUsuarioId: user?.id ?? undefined,
     };
     // Cargar documentos existentes de la actividad
@@ -270,6 +282,7 @@ function ActividadesContent() {
           evidenciaUrl: ultimo.evidenciaUrl ?? '',
           fechaRecepcionEvidencia: toDate(ultimo.fechaRecepcionEvidencia),
           fechaEvidenciaFinalizada: toDate(ultimo.fechaEvidenciaFinalizada),
+          observacionesHallazgos: ultimo.observacionesHallazgos ?? '',
           tramitadaPorUsuarioId: user?.id ?? undefined,
         });
       } else {
@@ -362,6 +375,7 @@ function ActividadesContent() {
         evidenciaUrl: reporteFormData.evidenciaRecibida ? (reporteFormData.evidenciaUrl || undefined) : undefined,
         fechaRecepcionEvidencia: reporteFormData.evidenciaRecibida ? (reporteFormData.fechaRecepcionEvidencia || undefined) : undefined,
         fechaEvidenciaFinalizada: reporteFormData.evidenciaRecibida ? (reporteFormData.fechaEvidenciaFinalizada || undefined) : undefined,
+        observacionesHallazgos: reporteFormData.observacionesHallazgos?.trim() || undefined,
         tramitadaPorUsuarioId: reporteFormData.tramitadaPorUsuarioId ?? user?.id ?? null,
       });
 
@@ -576,14 +590,16 @@ function ActividadesContent() {
                             <span className="text-sm text-gray-500 tabular-nums" title="Reportes de avance">
                               {a.cantidadReportes != null ? a.cantidadReportes : 0} {a.cantidadReportes === 1 ? 'reporte' : 'reportes'}
                             </span>
-                            <button
-                              onClick={() => handleOpenReporteModal(a)}
-                              className="inline-flex items-center justify-center gap-1 w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
-                              title="Reportar avance"
-                              aria-label="Reportar avance"
-                            >
-                              <FiFileText size={18} aria-hidden />
-                            </button>
+                            {puedeReportarAvance && (
+                              <button
+                                onClick={() => handleOpenReporteModal(a)}
+                                className="inline-flex items-center justify-center gap-1 w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
+                                title="Reportar avance"
+                                aria-label="Reportar avance"
+                              >
+                                <FiFileText size={18} aria-hidden />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -622,7 +638,7 @@ function ActividadesContent() {
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadPlazo}</span>
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadEjecucion}</span>
                   </div>
-                  {(puedeCrear || puedeEliminar) && (
+                  {(puedeCrear || puedeEliminar || puedeReportarAvance) && (
                     <div className="app-actions-cell justify-end gap-2 pt-3 border-t border-gray-200">
                       {puedeCrear && (
                         <ActionIconButton
@@ -648,14 +664,16 @@ function ActividadesContent() {
                       <span className="text-xs text-gray-500 tabular-nums">
                         {a.cantidadReportes != null ? a.cantidadReportes : 0} {a.cantidadReportes === 1 ? 'reporte' : 'reportes'}
                       </span>
-                      <button
-                        onClick={() => handleOpenReporteModal(a)}
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
-                        title="Reportar avance"
-                        aria-label="Reportar avance"
-                      >
-                        <FiFileText size={18} aria-hidden />
-                      </button>
+                      {puedeReportarAvance && (
+                        <button
+                          onClick={() => handleOpenReporteModal(a)}
+                          className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus:ring-2 text-green-600 hover:bg-green-50 focus:ring-green-500/30"
+                          title="Reportar avance"
+                          aria-label="Reportar avance"
+                        >
+                          <FiFileText size={18} aria-hidden />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1198,6 +1216,16 @@ function ActividadesContent() {
                     </div>
                   </>
                 )}
+                <div>
+                  <label className="block text-sm font-medium mb-1">Observaciones o hallazgos</label>
+                  <textarea
+                    value={reporteFormData.observacionesHallazgos ?? ''}
+                    onChange={(e) => setReporteFormData({ ...reporteFormData, observacionesHallazgos: e.target.value })}
+                    placeholder="Observaciones o hallazgos del reporte (opcional)"
+                    rows={3}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-y min-h-[80px]"
+                  />
+                </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Tramitada por</label>
                   <input

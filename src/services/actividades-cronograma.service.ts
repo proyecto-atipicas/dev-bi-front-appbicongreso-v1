@@ -6,14 +6,16 @@ import {
   TipoCronograma,
 } from '@/types/actividad-cronograma';
 
-const basePath = (tipo?: TipoCronograma) =>
+const basePath = (tipo?: TipoCronograma | 'all') =>
   tipo === 'CLIENTE' ? '/actividades-cronograma-cliente' : '/actividades-cronograma';
 
 export const actividadesCronogramaService = {
-  async getAll(componenteId?: number, tipo?: TipoCronograma): Promise<ActividadCronograma[]> {
+  /** tipo 'all' = una sola llamada a /actividades-cronograma?tipo=all para obtener INTERNO + CLIENTE (admin/consulta ven todas). */
+  async getAll(componenteId?: number, tipo?: TipoCronograma | 'all'): Promise<ActividadCronograma[]> {
     try {
       const params = new URLSearchParams();
       if (componenteId != null) params.append('componenteId', componenteId.toString());
+      if (tipo === 'all') params.append('tipo', 'all');
       const query = params.toString();
       const path = basePath(tipo);
       const url = query ? `${path}?${query}` : path;
