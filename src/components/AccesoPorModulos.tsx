@@ -20,7 +20,7 @@ const MODULE_ROLE_OPTIONS: { value: '' | ModuleRoleType; label: string }[] = [
 const MODULE_GROUPS: { key: string; label: string; codigos: string[] }[] = [
   { key: 'admin', label: 'Administración', codigos: ['USUARIOS', 'ROLES', 'COMPONENTES', 'CORTES_CONTRACTUALES'] },
   { key: 'kpis', label: 'KPIs y reportes', codigos: ['KPIS', 'SEGUIMIENTO_KPIS'] },
-  { key: 'cronograma', label: 'Cronograma', codigos: ['CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'] },
+  { key: 'cronograma', label: 'Cronograma', codigos: ['CRONOGRAMA_ACTIVIDADES', 'CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'] },
   { key: 'prensa', label: 'Prensa', codigos: ['REGISTROS_MEDIOS'] },
   { key: 'otros', label: 'Otros', codigos: ['DIVISION_TERRITORIAL', 'TH', 'SEDES'] },
 ];

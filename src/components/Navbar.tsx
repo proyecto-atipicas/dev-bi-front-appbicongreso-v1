@@ -141,9 +141,9 @@ export default function Navbar() {
       id: 'cronograma',
       label: 'Cronograma',
       icon: FiList,
-      moduleCodes: ['CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'],
+      moduleCodes: ['CRONOGRAMA_ACTIVIDADES', 'CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'],
       children: [
-        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_INTERNO', moduleCodes: ['CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'] },
+        { href: '/cronograma/actividades', label: 'Actividades', icon: FiList, moduleCode: 'CRONOGRAMA_ACTIVIDADES', moduleCodes: ['CRONOGRAMA_ACTIVIDADES', 'CRONOGRAMA_INTERNO', 'CRONOGRAMA_CLIENTE'] },
         { href: '/cronograma/seguimiento', label: 'Seguimiento interno', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_INTERNO' },
         { href: '/cronograma-cliente/seguimiento', label: 'Seguimiento cliente', icon: FiTrendingUp, moduleCode: 'CRONOGRAMA_CLIENTE' },
       ],
