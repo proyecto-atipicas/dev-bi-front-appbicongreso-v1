@@ -46,6 +46,7 @@ export interface SedesRegistrosViewProps {
 
 export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
   const { canAccessModule } = useAuth();
+  const puedeCrear = canAccessModule('SEDES', 'AGENTE');
   const puedeEditar = canAccessModule('SEDES', 'AGENTE');
   const puedeEliminar = canAccessModule('SEDES', 'ADMIN');
   const [items, setItems] = useState<SedeRegistro[]>([]);
@@ -254,7 +255,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
         <div className="app-page-card">
           <div className="app-page-header">
             <h1 className="app-page-title">Sedes - {pageTitle}</h1>
-            {puedeEditar && (
+            {(puedeCrear || puedeEditar) && (
               <button
                 type="button"
                 onClick={() => handleOpenModal()}
