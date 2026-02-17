@@ -21,6 +21,7 @@ export interface GetSedeNovedadesParams {
   fechaDesde?: string;
   fechaHasta?: string;
   codigoDepartamento?: string;
+  documento?: string;
 }
 
 export interface CreateSedeNovedadRequest {

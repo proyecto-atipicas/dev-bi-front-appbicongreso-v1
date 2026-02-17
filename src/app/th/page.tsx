@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { thRegistrosService } from '@/services/th-registros.service';
@@ -73,13 +73,25 @@ function ThPageContent() {
   const [filterEstadoDoc, setFilterEstadoDoc] = useState('');
   const [filterEstadoContrato, setFilterEstadoContrato] = useState('');
   const [filterSearch, setFilterSearch] = useState('');
+  const [filterDocumento, setFilterDocumento] = useState('');
+  const appliedDocumentoRef = useRef('');
+  const [appliedClientFilters, setAppliedClientFilters] = useState({
+    tipo: '',
+    departamento: '',
+    estadoDoc: '',
+    estadoContrato: '',
+    search: '',
+  });
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
+      const doc = appliedDocumentoRef.current;
       const [registros, deps] = await Promise.all([
-        thRegistrosService.getAll(),
+        thRegistrosService.getAll({
+          documento: doc || undefined,
+        }),
         diviDepartamentosService.getAll(),
       ]);
       setItems(Array.isArray(registros) ? registros : []);
@@ -98,20 +110,21 @@ function ThPageContent() {
 
   const filteredItems = useMemo(() => {
     let list = [...items];
-    if (filterTipo !== '') {
-      list = list.filter((r) => (r.tipo ?? '') === filterTipo);
+    const f = appliedClientFilters;
+    if (f.tipo !== '') {
+      list = list.filter((r) => (r.tipo ?? '') === f.tipo);
     }
-    if (filterDepartamento !== '') {
-      list = list.filter((r) => (r.codigoDepartamento ?? '') === filterDepartamento);
+    if (f.departamento !== '') {
+      list = list.filter((r) => (r.codigoDepartamento ?? '') === f.departamento);
     }
-    if (filterEstadoDoc !== '') {
-      list = list.filter((r) => (r.estadoDocumentacion ?? '').toLowerCase() === filterEstadoDoc.toLowerCase());
+    if (f.estadoDoc !== '') {
+      list = list.filter((r) => (r.estadoDocumentacion ?? '').toLowerCase() === f.estadoDoc.toLowerCase());
     }
-    if (filterEstadoContrato !== '') {
-      list = list.filter((r) => (r.estadoContrato ?? '').toLowerCase() === filterEstadoContrato.toLowerCase());
+    if (f.estadoContrato !== '') {
+      list = list.filter((r) => (r.estadoContrato ?? '').toLowerCase() === f.estadoContrato.toLowerCase());
     }
-    if (filterSearch.trim() !== '') {
-      const q = filterSearch.trim().toLowerCase();
+    if (f.search.trim() !== '') {
+      const q = f.search.trim().toLowerCase();
       list = list.filter(
         (r) =>
           (r.nombreRecurso ?? '').toLowerCase().includes(q) ||
@@ -119,7 +132,7 @@ function ThPageContent() {
       );
     }
     return list;
-  }, [items, filterTipo, filterDepartamento, filterEstadoDoc, filterEstadoContrato, filterSearch]);
+  }, [items, appliedClientFilters]);
 
   const paginatedItems = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -129,15 +142,31 @@ function ThPageContent() {
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
 
-  const applyFilters = useCallback(() => setCurrentPage(1), []);
+  const applyFilters = useCallback(() => {
+    appliedDocumentoRef.current = filterDocumento.trim();
+    setAppliedClientFilters({
+      tipo: filterTipo,
+      departamento: filterDepartamento,
+      estadoDoc: filterEstadoDoc,
+      estadoContrato: filterEstadoContrato,
+      search: filterSearch,
+    });
+    setCurrentPage(1);
+    loadData();
+  }, [filterTipo, filterDepartamento, filterEstadoDoc, filterEstadoContrato, filterSearch, filterDocumento, loadData]);
+
   const clearFilters = useCallback(() => {
     setFilterTipo('');
     setFilterDepartamento('');
     setFilterEstadoDoc('');
     setFilterEstadoContrato('');
     setFilterSearch('');
+    setFilterDocumento('');
+    appliedDocumentoRef.current = '';
+    setAppliedClientFilters({ tipo: '', departamento: '', estadoDoc: '', estadoContrato: '', search: '' });
     setCurrentPage(1);
-  }, []);
+    loadData();
+  }, [loadData]);
 
   const handleOpenModal = useCallback(async (item?: ThRegistro) => {
     if (item) {
@@ -397,6 +426,17 @@ function ThPageContent() {
                 ))}
               </select>
             </div>
+            <div className="app-filters-field">
+              <label className="app-filters-label">Nº documento</label>
+              <input
+                type="text"
+                value={filterDocumento}
+                onChange={(e) => setFilterDocumento(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+                placeholder="Buscar por documento"
+                className="app-filters-input"
+              />
+            </div>
             <div className="app-filters-field-wide">
               <label className="app-filters-label">Buscar (nombre, correo)</label>
               <input
@@ -438,7 +478,7 @@ function ThPageContent() {
                 {paginatedItems.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
-                      {filteredItems.length === 0 && (filterTipo || filterDepartamento || filterEstadoDoc || filterEstadoContrato || filterSearch.trim())
+                      {filteredItems.length === 0 && (appliedClientFilters.tipo || appliedClientFilters.departamento || appliedClientFilters.estadoDoc || appliedClientFilters.estadoContrato || appliedClientFilters.search.trim())
                         ? 'No hay registros que coincidan con los filtros. Pruebe con otros criterios o limpie los filtros.'
                         : `No hay registros. ${puedeEditar ? 'Use "Nuevo registro" para crear uno.' : ''}`}
                     </td>
@@ -480,7 +520,7 @@ function ThPageContent() {
           <div className="lg:hidden space-y-4">
             {paginatedItems.length === 0 ? (
               <p className="text-gray-500 text-center py-8">
-                {filteredItems.length === 0 && (filterTipo || filterDepartamento || filterEstadoDoc || filterEstadoContrato || filterSearch.trim())
+                {filteredItems.length === 0 && (appliedClientFilters.tipo || appliedClientFilters.departamento || appliedClientFilters.estadoDoc || appliedClientFilters.estadoContrato || appliedClientFilters.search.trim())
                   ? 'No hay registros que coincidan con los filtros.'
                   : `No hay registros. ${puedeEditar ? 'Use "Nuevo registro" para crear uno.' : ''}`}
               </p>

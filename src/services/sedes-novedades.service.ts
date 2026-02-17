@@ -13,6 +13,7 @@ export const sedesNovedadesService = {
       if (params?.fechaDesde) searchParams.set('fechaDesde', params.fechaDesde);
       if (params?.fechaHasta) searchParams.set('fechaHasta', params.fechaHasta);
       if (params?.codigoDepartamento?.trim()) searchParams.set('codigoDepartamento', params.codigoDepartamento.trim());
+      if (params?.documento?.trim()) searchParams.set('documento', params.documento.trim());
       const query = searchParams.toString();
       const url = query ? `/sedes-novedades?${query}` : '/sedes-novedades';
       const response = await api.get<SedeNovedad[]>(url);

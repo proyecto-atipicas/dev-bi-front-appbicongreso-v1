@@ -21,6 +21,7 @@ export interface GetSedeRegistrosParams {
   fechaDesde?: string;
   fechaHasta?: string;
   codigoDepartamento?: string;
+  documento?: string;
 }
 
 export interface CreateSedeRegistroRequest {

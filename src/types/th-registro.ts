@@ -30,6 +30,10 @@ export interface CreateThRegistroRequest {
   observaciones?: string;
 }
 
+export interface GetThRegistrosParams {
+  documento?: string;
+}
+
 export interface UpdateThRegistroRequest {
   tipo?: string;
   nombreRecurso?: string;
