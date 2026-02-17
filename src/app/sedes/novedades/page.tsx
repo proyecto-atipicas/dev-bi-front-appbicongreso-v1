@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { sedesNovedadesService } from '@/services/sedes-novedades.service';
@@ -20,6 +20,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
+import DateRangeFilter, { DateRange } from '@/components/DateRangeFilter';
 
 const ITEMS_PER_PAGE = 10;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -61,19 +62,22 @@ export default function SedesNovedadesPage() {
   const [existingDocs, setExistingDocs] = useState<Documento[]>([]);
   const [deletingDocId, setDeletingDocId] = useState<number | null>(null);
   const [fileValidationError, setFileValidationError] = useState('');
-  const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
-  const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
+  const [filtroFechaRango, setFiltroFechaRango] = useState<DateRange>({ from: '', to: '' });
   const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
+  const [filtroDocumento, setFiltroDocumento] = useState('');
+  const appliedFiltersRef = useRef({ fechaDesde: '', fechaHasta: '', codigoDepartamento: '', documento: '' });
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
+      const f = appliedFiltersRef.current;
       const [novedades, deps] = await Promise.all([
         sedesNovedadesService.getAll({
-          fechaDesde: filtroFechaDesde || undefined,
-          fechaHasta: filtroFechaHasta || undefined,
-          codigoDepartamento: filtroCodigoDepartamento.trim() || undefined,
+          fechaDesde: f.fechaDesde || undefined,
+          fechaHasta: f.fechaHasta || undefined,
+          codigoDepartamento: f.codigoDepartamento || undefined,
+          documento: f.documento || undefined,
         }),
         diviDepartamentosService.getAll(),
       ]);
@@ -85,7 +89,7 @@ export default function SedesNovedadesPage() {
     } finally {
       setLoading(false);
     }
-  }, [filtroFechaDesde, filtroFechaHasta, filtroCodigoDepartamento]);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -98,6 +102,26 @@ export default function SedesNovedadesPage() {
   const totalItems = items.length;
   const totalPages = useMemo(() => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)), [totalItems]);
   const handlePageChange = useCallback((page: number) => setCurrentPage(page), []);
+
+  const handleApplyFilters = useCallback(() => {
+    appliedFiltersRef.current = {
+      fechaDesde: filtroFechaRango.from,
+      fechaHasta: filtroFechaRango.to,
+      codigoDepartamento: filtroCodigoDepartamento.trim(),
+      documento: filtroDocumento.trim(),
+    };
+    setCurrentPage(1);
+    loadData();
+  }, [filtroFechaRango, filtroCodigoDepartamento, filtroDocumento, loadData]);
+
+  const handleClearFilters = useCallback(() => {
+    setFiltroFechaRango({ from: '', to: '' });
+    setFiltroCodigoDepartamento('');
+    setFiltroDocumento('');
+    appliedFiltersRef.current = { fechaDesde: '', fechaHasta: '', codigoDepartamento: '', documento: '' };
+    setCurrentPage(1);
+    loadData();
+  }, [loadData]);
 
   const handleOpenModal = useCallback(async (item?: SedeNovedad) => {
     if (item) {
@@ -320,22 +344,19 @@ export default function SedesNovedadesPage() {
               </div>
             )}
 
-            <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="mb-4 grid grid-cols-1 lg:grid-cols-[1fr_auto_auto_auto] gap-3 items-end">
+              <DateRangeFilter
+                value={filtroFechaRango}
+                onChange={setFiltroFechaRango}
+              />
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Fecha desde</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Documento</label>
                 <input
-                  type="date"
-                  value={filtroFechaDesde}
-                  onChange={(e) => setFiltroFechaDesde(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Fecha hasta</label>
-                <input
-                  type="date"
-                  value={filtroFechaHasta}
-                  onChange={(e) => setFiltroFechaHasta(e.target.value)}
+                  type="text"
+                  value={filtroDocumento}
+                  onChange={(e) => setFiltroDocumento(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
+                  placeholder="Buscar por documento"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -354,13 +375,20 @@ export default function SedesNovedadesPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex items-end">
+              <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={loadData}
+                  onClick={handleApplyFilters}
                   className="w-full sm:w-auto px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium"
                 >
                   Aplicar filtros
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="w-full sm:w-auto px-4 py-2 bg-gray-50 text-gray-500 rounded-lg hover:bg-gray-100 text-sm font-medium"
+                >
+                  Limpiar
                 </button>
               </div>
             </div>

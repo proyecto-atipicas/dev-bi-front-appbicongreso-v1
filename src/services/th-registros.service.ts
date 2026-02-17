@@ -1,14 +1,19 @@
 import { api, handleApiError } from '@/lib/api';
 import {
   ThRegistro,
+  GetThRegistrosParams,
   CreateThRegistroRequest,
   UpdateThRegistroRequest,
 } from '@/types/th-registro';
 
 export const thRegistrosService = {
-  async getAll(): Promise<ThRegistro[]> {
+  async getAll(params?: GetThRegistrosParams): Promise<ThRegistro[]> {
     try {
-      const response = await api.get<ThRegistro[]>('/th-registros');
+      const searchParams = new URLSearchParams();
+      if (params?.documento?.trim()) searchParams.set('documento', params.documento.trim());
+      const query = searchParams.toString();
+      const url = query ? `/th-registros?${query}` : '/th-registros';
+      const response = await api.get<ThRegistro[]>(url);
       return Array.isArray(response.data) ? response.data : [];
     } catch (error) {
       throw new Error(handleApiError(error));
