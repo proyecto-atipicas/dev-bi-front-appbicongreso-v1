@@ -94,6 +94,7 @@ function ActividadesContent() {
     fechaEvidenciaFinalizada: '',
     observacionesHallazgos: '',
     tramitadaPorUsuarioId: undefined,
+    evidenciaAprobada: false,
   });
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -118,6 +119,8 @@ function ActividadesContent() {
     canAccessModule('CRONOGRAMA_ACTIVIDADES', 'AGENTE') ||
     canAccessModule('CRONOGRAMA_INTERNO', 'AGENTE') ||
     canAccessModule('CRONOGRAMA_CLIENTE', 'AGENTE');
+  // Solo Super Admin y Admin pueden ver y marcar "Aprobación de la evidencia cargada"
+  const puedeAprobarEvidencia = !!user?.isSuperUser || puedeCrear;
 
   const loadData = useCallback(async () => {
     try {
@@ -284,6 +287,7 @@ function ActividadesContent() {
           fechaEvidenciaFinalizada: toDate(ultimo.fechaEvidenciaFinalizada),
           observacionesHallazgos: ultimo.observacionesHallazgos ?? '',
           tramitadaPorUsuarioId: user?.id ?? undefined,
+          evidenciaAprobada: ultimo.evidenciaAprobada ?? false,
         });
       } else {
         setReporteFormData(defaults);
@@ -377,6 +381,7 @@ function ActividadesContent() {
         fechaEvidenciaFinalizada: reporteFormData.evidenciaRecibida ? (reporteFormData.fechaEvidenciaFinalizada || undefined) : undefined,
         observacionesHallazgos: reporteFormData.observacionesHallazgos?.trim() || undefined,
         tramitadaPorUsuarioId: reporteFormData.tramitadaPorUsuarioId ?? user?.id ?? null,
+        evidenciaAprobada: puedeAprobarEvidencia ? reporteFormData.evidenciaAprobada : false,
       });
 
       // Subir archivos adjuntos si hay seleccionados
@@ -1050,23 +1055,25 @@ function ActividadesContent() {
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 cursor-not-allowed"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Fecha inicio real</label>
-                  <input
-                    type="date"
-                    value={reporteFormData.fechaInicioReal}
-                    onChange={(e) => setReporteFormData({ ...reporteFormData, fechaInicioReal: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Fecha ejecución real</label>
-                  <input
-                    type="date"
-                    value={reporteFormData.fechaEjecucionReal}
-                    onChange={(e) => setReporteFormData({ ...reporteFormData, fechaEjecucionReal: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Fecha inicio real</label>
+                    <input
+                      type="date"
+                      value={reporteFormData.fechaInicioReal}
+                      onChange={(e) => setReporteFormData({ ...reporteFormData, fechaInicioReal: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Fecha finalización real</label>
+                    <input
+                      type="date"
+                      value={reporteFormData.fechaEjecucionReal}
+                      onChange={(e) => setReporteFormData({ ...reporteFormData, fechaEjecucionReal: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
                 </div>
                 <div className="flex items-center">
                   <input
@@ -1215,6 +1222,18 @@ function ActividadesContent() {
                       />
                     </div>
                   </>
+                )}
+                {puedeAprobarEvidencia && (
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="evidenciaAprobada"
+                      checked={reporteFormData.evidenciaAprobada ?? false}
+                      onChange={(e) => setReporteFormData({ ...reporteFormData, evidenciaAprobada: e.target.checked })}
+                      className="mr-2"
+                    />
+                    <label htmlFor="evidenciaAprobada" className="text-sm font-medium">Aprobación de la evidencia cargada</label>
+                  </div>
                 )}
                 <div>
                   <label className="block text-sm font-medium mb-1">Observaciones o hallazgos</label>

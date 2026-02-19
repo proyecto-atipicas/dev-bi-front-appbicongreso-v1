@@ -11,6 +11,8 @@ export interface ReporteAvance {
   observacionesHallazgos: string | null;
   tramitadaPorUsuarioId: number | null;
   tramitadaPorNombre: string | null;
+  /** Aprobación de la evidencia. Solo Admin/Super pueden marcar; si un Agente modifica, el backend la pone en false. */
+  evidenciaAprobada?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -26,4 +28,6 @@ export interface CreateReporteAvanceRequest {
   fechaEvidenciaFinalizada?: string;
   observacionesHallazgos?: string | null;
   tramitadaPorUsuarioId?: number | null;
+  /** Solo Admin/Super pueden enviar true; si guarda un Agente, el backend fuerza false. */
+  evidenciaAprobada?: boolean;
 }
