@@ -29,12 +29,12 @@ const OPCIONES_ESTADO_PLAZO = [
 ] as const;
 
 const OPCIONES_ESTADO_EJECUCION = [
-  'EJECUTADA (EVIDENCIA CARGADA)',
-  'EJECUTADA - EVIDENCIA TARDIA',
-  'EJECUTADA - PENDIENTE EVIDENCIA',
-  'EJECUTADA - EVIDENCIA CARGADA - PENDIENTE REVISION',
   'NO EJECUTADA',
   'EN EJECUCIÓN',
+  'EVIDENCIA PENDIENTE',
+  'EVIDENCIA EN REVISION',
+  'EVIDENCIA EN AJUSTE',
+  'APROBADO',
 ] as const;
 
 const OPCIONES_TIPO_ELECCION = [
@@ -77,7 +77,7 @@ function ActividadesContent() {
     tipoEleccion: '',
     corteContractualId: '',
     usuarioId: 0,
-    estadoActividadEjecucion: '',
+    estadoActividadEjecucion: 'NO EJECUTADA',
     actividadConCliente: false,
   });
   const [editForm, setEditForm] = useState<Partial<UpdateActividadCronogramaRequest>>({});
@@ -163,7 +163,7 @@ function ActividadesContent() {
     setError('');
     setSuccess('');
     if (!formData.componenteId || !formData.actividad.trim() || !formData.fechaInicio || !formData.fechaFin ||
-        !formData.tipoEleccion?.trim() || !formData.usuarioId || !formData.estadoActividadEjecucion?.trim()) {
+        !formData.tipoEleccion?.trim() || !formData.usuarioId) {
       setError('Complete todos los campos requeridos, incluido el responsable.');
       return;
     }
@@ -191,7 +191,7 @@ function ActividadesContent() {
         tipoEleccion: '',
         corteContractualId: '',
         usuarioId: 0,
-        estadoActividadEjecucion: '',
+        estadoActividadEjecucion: 'NO EJECUTADA',
         actividadConCliente: false,
       });
       await loadData();
@@ -825,18 +825,11 @@ function ActividadesContent() {
                   <p className="text-xs text-gray-500 mt-1">Calculado según la fecha de fin (se actualiza cada día).</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Estado actividad (ejecución) *</label>
-                  <select
-                    required
-                    value={formData.estadoActividadEjecucion}
-                    onChange={(e) => setFormData({ ...formData, estadoActividadEjecucion: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  >
-                    <option value="">Seleccione</option>
-                    {OPCIONES_ESTADO_EJECUCION.map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
+                  <label className="block text-sm font-medium mb-1">Estado actividad (ejecución)</label>
+                  <div className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">
+                    {formData.estadoActividadEjecucion || 'NO EJECUTADA'}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">Se calcula automáticamente según los reportes de avance (nueva actividad = NO EJECUTADA).</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -946,16 +939,14 @@ function ActividadesContent() {
                   <div className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">
                     {calcularEstadoActividadPlazo(editForm.fechaFin ?? '')}
                   </div>
-                  <p className="text-xs text-gray-500 mt-1">Calculado según la fecha de fin (no editable).</p>
+                  <p className="text-xs text-gray-500 mt-1">Calculado según la fecha de fin.</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Estado ejecución</label>
-                  <select value={editForm.estadoActividadEjecucion ?? ''} onChange={(e) => setEditForm({ ...editForm, estadoActividadEjecucion: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                    <option value="">Seleccione</option>
-                    {OPCIONES_ESTADO_EJECUCION.map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
+                  <div className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700">
+                    {editForm.estadoActividadEjecucion ?? actividadEdit?.estadoActividadEjecucion ?? '—'}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">Se calcula automáticamente según los reportes de avance.</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <input

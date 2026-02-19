@@ -9,9 +9,13 @@ const COMPONENT_ID_OFFSET = 500000;
 
 function progressFromEstado(estado: string): number {
   if (!estado) return 0;
-  if (estado.includes('EJECUTADA') && estado.includes('EVIDENCIA')) return 100;
-  if (estado.includes('EN EJECUCIÓN')) return 50;
-  return 0;
+  const e = estado.toUpperCase().trim();
+  if (e === 'APROBADO') return 100;
+  if (e === 'EVIDENCIA EN AJUSTE') return 85;
+  if (e === 'EVIDENCIA EN REVISION') return 70;
+  if (e === 'EVIDENCIA PENDIENTE') return 50;
+  if (e === 'EN EJECUCIÓN') return 25;
+  return 0; // NO EJECUTADA u otro
 }
 
 function parseDate(value: string | undefined): Date {
