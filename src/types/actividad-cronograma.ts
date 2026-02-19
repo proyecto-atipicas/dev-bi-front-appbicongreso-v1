@@ -14,6 +14,7 @@ export interface ActividadCronograma {
   estadoActividadPlazo: string;
   estadoActividadEjecucion: string;
   createdAt: string;
+  updatedAt: string;
   /** INTERNO = Cronograma interno, CLIENTE = Cronograma cliente */
   tipoCronograma?: TipoCronograma;
   /** Número de reportes de avance registrados para esta actividad (solo lectura, viene del backend). */
