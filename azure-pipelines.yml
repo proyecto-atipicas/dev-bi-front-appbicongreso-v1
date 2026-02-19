@@ -54,17 +54,15 @@ stages:
         DOCKER_PATH: '$(Build.SourcesDirectory)/Dockerfile'
         REPOSITORY_NAME: '$(stage)-ms-appbi-front-v1'
         AWS_REGION: $(AWS_REGION)
-    - task: AWSShellScript@1
+
+    - task: AWSCLI@1
       inputs:
         awsCredentials: 'AWS_TESTIGOS_ELECTORALES_PROD'
         regionName: 'us-east-1'
-        scriptType: 'inline'
-        inlineScript: |
-          aws ssm send-command \
-              --document-name "AWS-RunShellScript" \
-              --targets "Key=instanceids,Values=i-0d094e40e3293d4af" \
-              --parameters 'commands=["cd /root/appbi", "aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 293415644319.dkr.ecr.us-east-1.amazonaws.com", "docker-compose down", "docker image prune -af", "docker-compose pull", "docker-compose up -d"]' \
-              --comment "Actualizando contenedores en /root/appbi"
+        awsCommand: 'ecs'
+        awsSubCommand: 'update-service'
+        awsArguments: '--cluster ECSCluster$(stage) --service $(stage)-ms-appbi-front-v1 --force-new-deployment --deployment-configuration minimumHealthyPercent=100,maximumPercent=200 --output json'
+      continueOnError: true
     # - task: AWSCLI@1
     #   inputs:
     #     awsCredentials: $(credentials)
