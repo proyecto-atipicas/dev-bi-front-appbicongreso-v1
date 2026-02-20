@@ -1124,6 +1124,21 @@ function ActividadesContent() {
                         </label>
                       )}
 
+                      {/* Campo para URL de evidencia (opcional) */}
+                      <div className="mt-3">
+                        <label className="block text-sm font-medium mb-1">URL de evidencia (opcional)</label>
+                        <input
+                          type="url"
+                          value={reporteFormData.evidenciaUrl}
+                          onChange={(e) => setReporteFormData({ ...reporteFormData, evidenciaUrl: e.target.value })}
+                          placeholder="https://ejemplo.com/evidencia"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">
+                          Usa este campo si la evidencia está en un enlace externo (Drive, SharePoint, etc.).
+                        </p>
+                      </div>
+
                       {/* Lista de archivos existentes (guardados en el servidor) */}
                       {existingDocs.length > 0 && (
                         <ul className="mt-2 space-y-1">
@@ -1194,23 +1209,33 @@ function ActividadesContent() {
                         </p>
                       )}
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1">Fecha recepción evidencia</label>
-                      <input
-                        type="date"
-                        value={reporteFormData.fechaRecepcionEvidencia}
-                        onChange={(e) => setReporteFormData({ ...reporteFormData, fechaRecepcionEvidencia: e.target.value })}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium mb-1">Fecha evidencia finalizada</label>
-                      <input
-                        type="date"
-                        value={reporteFormData.fechaEvidenciaFinalizada}
-                        onChange={(e) => setReporteFormData({ ...reporteFormData, fechaEvidenciaFinalizada: e.target.value })}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
+                    {/* Información automática tipo log */}
+                    <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/50 p-3">
+                      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Información automática</div>
+                      <div className="flex items-start gap-2 text-sm">
+                        <span className="text-gray-400 shrink-0"></span>
+                        <div className="flex-1 min-w-0">
+                          <span className="text-gray-600 font-medium">Fecha recepción evidencia:</span>{' '}
+                          <span className="text-gray-800">
+                            {reporteFormData.fechaRecepcionEvidencia
+                              ? formatFechaDiaMesAnio(reporteFormData.fechaRecepcionEvidencia)
+                              : 'Se registrará al guardar'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2 text-sm">
+                        <span className="text-gray-400 shrink-0"></span>
+                        <div className="flex-1 min-w-0">
+                          <span className="text-gray-600 font-medium">Fecha evidencia finalizada:</span>{' '}
+                          <span className="text-gray-800">
+                            {reporteFormData.fechaEvidenciaFinalizada
+                              ? formatFechaDiaMesAnio(reporteFormData.fechaEvidenciaFinalizada)
+                              : reporteFormData.evidenciaAprobada
+                                ? 'Se registrará al guardar'
+                                : 'Pendiente de aprobación'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </>
                 )}
@@ -1236,15 +1261,15 @@ function ActividadesContent() {
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-y min-h-[80px]"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Tramitada por</label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={userDisplayName}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
-                    placeholder="Nombre de quien tramita"
-                  />
+                {/* Información de tramitación tipo log */}
+                <div className="rounded-lg border border-gray-200 bg-gray-50/50 p-3">
+                  <div className="flex items-start gap-2 text-sm">
+                    <span className="text-gray-400 shrink-0"></span>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-gray-600 font-medium">Tramitada por:</span>{' '}
+                      <span className="text-gray-800">{userDisplayName || '—'}</span>
+                    </div>
+                  </div>
                 </div>
               </form>
             </>
