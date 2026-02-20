@@ -4,18 +4,25 @@ import { api, handleApiError } from '@/lib/api';
 
 export interface Documento {
   id: number;
+  bucket?: string;
+  key?: string;
   nombreArchivo: string;
   nombreOriginal: string;
-  mimeType: string;
-  tamanio: number;
-  s3Key: string;
-  s3Url: string;
+  tipoMime?: string;
+  mimeType?: string;
+  tamanoBytes?: string;
+  tamanio?: number;
+  s3Key?: string;
+  s3Url?: string;
+  urlCompleta?: string;
+  urlPrefirmada?: string;
   modulo: string;
   refTabla: string;
   refId: number;
-  descripcion?: string;
+  descripcion?: string | null;
   usuarioCreacionId: number;
   createdAt: string;
+  updatedAt?: string;
 }
 
 // ─── Service ────────────────────────────────────────────────────────

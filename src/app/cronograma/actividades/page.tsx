@@ -22,7 +22,7 @@ import Modal from '@/components/Modal';
 import AlertBanner from '@/components/AlertBanner';
 import ActionIconButton from '@/components/ActionIconButton';
 import { documentosService, Documento } from '@/services/documentos.service';
-import { FiFolderPlus, FiSave, FiX, FiFileText, FiEdit2, FiUploadCloud, FiTrash2 } from 'react-icons/fi';
+import { FiFolderPlus, FiSave, FiX, FiFileText, FiEdit2, FiUploadCloud, FiTrash2, FiDownload, FiExternalLink } from 'react-icons/fi';
 
 const OPCIONES_ESTADO_PLAZO = [
   'VENCIDO', 'VENCE HOY', 'CRÍTICO', 'ALERTA', 'PRONTO A VENCER', 'EN PLAZO',
@@ -347,10 +347,39 @@ function ActividadesContent() {
     }
   };
 
+  const getDocFileSize = (doc: Documento): number => {
+    if (doc.tamanoBytes) return Number(doc.tamanoBytes) || 0;
+    return doc.tamanio ?? 0;
+  };
+
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const handleViewDoc = (doc: Documento) => {
+    const url = doc.urlPrefirmada || doc.urlCompleta || doc.s3Url;
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadDoc = async (doc: Documento) => {
+    const url = doc.urlPrefirmada || doc.urlCompleta || doc.s3Url;
+    if (!url) return;
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = doc.nombreOriginal || doc.nombreArchivo;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleSubmitReporte = async (e: React.FormEvent) => {
@@ -1123,6 +1152,57 @@ function ActividadesContent() {
                           />
                         </label>
                       )}
+                      {/* Lista de archivos existentes (guardados en el servidor) */}
+                      {existingDocs.length > 0 && (
+                        <ul className="mt-2 space-y-1">
+                          {existingDocs.map((doc) => (
+                            <li
+                              key={`existing-${doc.id}`}
+                              className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <FiFileText className="text-green-600 shrink-0" size={16} />
+                                <span className="truncate">{doc.nombreOriginal || doc.nombreArchivo}</span>
+                                <span className="text-xs text-gray-400 shrink-0">
+                                  ({formatFileSize(getDocFileSize(doc))})
+                                </span>
+                                <span className="text-xs text-green-600 shrink-0 font-medium">Guardado</span>
+                              </div>
+                              <div className="flex items-center gap-1 ml-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewDoc(doc)}
+                                  className="text-blue-400 hover:text-blue-600 transition-colors"
+                                  title="Visualizar archivo"
+                                >
+                                  <FiExternalLink size={16} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadDoc(doc)}
+                                  className="text-green-500 hover:text-green-700 transition-colors"
+                                  title="Descargar archivo"
+                                >
+                                  <FiDownload size={16} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteExistingDoc(doc.id)}
+                                  disabled={deletingDocId === doc.id}
+                                  className="text-red-400 hover:text-red-600 transition-colors disabled:opacity-50"
+                                  title="Eliminar archivo"
+                                >
+                                  {deletingDocId === doc.id ? (
+                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
+                                  ) : (
+                                    <FiTrash2 size={16} />
+                                  )}
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
 
                       {/* Campo para URL de evidencia (opcional) */}
                       <div className="mt-3">
@@ -1138,40 +1218,6 @@ function ActividadesContent() {
                           Usa este campo si la evidencia está en un enlace externo (Drive, SharePoint, etc.).
                         </p>
                       </div>
-
-                      {/* Lista de archivos existentes (guardados en el servidor) */}
-                      {existingDocs.length > 0 && (
-                        <ul className="mt-2 space-y-1">
-                          {existingDocs.map((doc) => (
-                            <li
-                              key={`existing-${doc.id}`}
-                              className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm"
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <FiFileText className="text-green-600 shrink-0" size={16} />
-                                <span className="truncate">{doc.nombreOriginal || doc.nombreArchivo}</span>
-                                <span className="text-xs text-gray-400 shrink-0">
-                                  ({formatFileSize(doc.tamanio ?? 0)})
-                                </span>
-                                <span className="text-xs text-green-600 shrink-0 font-medium">Guardado</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteExistingDoc(doc.id)}
-                                disabled={deletingDocId === doc.id}
-                                className="text-red-400 hover:text-red-600 ml-2 shrink-0 disabled:opacity-50"
-                                title="Eliminar archivo"
-                              >
-                                {deletingDocId === doc.id ? (
-                                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
-                                ) : (
-                                  <FiTrash2 size={16} />
-                                )}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
 
                       {/* Lista de archivos nuevos seleccionados */}
                       {selectedFiles.length > 0 && (
