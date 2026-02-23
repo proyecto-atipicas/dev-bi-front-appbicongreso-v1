@@ -12,7 +12,7 @@ import {
 } from '@/types/sede-registro';
 import { DiviDepartamento } from '@/types/divi-departamento';
 import { DiviMunicipio } from '@/types/divi-municipio';
-import { FiX, FiSave, FiMapPin, FiEdit, FiUploadCloud, FiTrash2, FiFileText } from 'react-icons/fi';
+import { FiX, FiSave, FiMapPin, FiEdit, FiUploadCloud, FiTrash2, FiFileText, FiDownload, FiExternalLink, FiChevronUp, FiChevronDown } from 'react-icons/fi';
 import { documentosService, Documento } from '@/services/documentos.service';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -71,6 +71,9 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
   const [filtroCodigoDepartamento, setFiltroCodigoDepartamento] = useState('');
   const [filtroDocumento, setFiltroDocumento] = useState('');
   const appliedFiltersRef = useRef({ fechaDesde: '', fechaHasta: '', codigoDepartamento: '', documento: '' });
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [docsToDelete, setDocsToDelete] = useState<number[]>([]);
 
   const loadData = useCallback(async () => {
     try {
@@ -100,10 +103,36 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     loadData();
   }, [loadData]);
 
+  const handleSort = useCallback((field: string) => {
+    if (sortField === field) {
+      setSortDirection(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  }, [sortField]);
+
+  const sortedItems = useMemo(() => {
+    if (!sortField) return items;
+    return [...items].sort((a, b) => {
+      let valA: string;
+      let valB: string;
+      if (sortField === 'departamento') {
+        valA = a.nombreDepartamento || a.codigoDepartamento || '';
+        valB = b.nombreDepartamento || b.codigoDepartamento || '';
+      } else {
+        valA = String((a as unknown as Record<string, unknown>)[sortField] ?? '');
+        valB = String((b as unknown as Record<string, unknown>)[sortField] ?? '');
+      }
+      const cmp = valA.localeCompare(valB, 'es', { sensitivity: 'base' });
+      return sortDirection === 'asc' ? cmp : -cmp;
+    });
+  }, [items, sortField, sortDirection]);
+
   const paginatedItems = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return items.slice(start, start + ITEMS_PER_PAGE);
-  }, [items, currentPage]);
+    return sortedItems.slice(start, start + ITEMS_PER_PAGE);
+  }, [sortedItems, currentPage]);
   const totalItems = items.length;
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)),
@@ -177,6 +206,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     setEditingItem(null);
     setSelectedFiles([]);
     setExistingDocs([]);
+    setDocsToDelete([]);
     setFileValidationError('');
     setError('');
     setSuccess('');
@@ -184,7 +214,11 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
 
   const MAX_FILES = 3;
 
-  const totalFilesCount = existingDocs.length + selectedFiles.length;
+  const visibleDocs = useMemo(
+    () => existingDocs.filter(d => !docsToDelete.includes(d.id)),
+    [existingDocs, docsToDelete]
+  );
+  const totalFilesCount = visibleDocs.length + selectedFiles.length;
 
   const handleFileSelect = useCallback((files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -204,27 +238,24 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     if (valid.length === 0) return;
     setFileValidationError('');
     setSelectedFiles((prev) => {
-      const slotsAvailable = MAX_FILES - existingDocs.length - prev.length;
+      const slotsAvailable = MAX_FILES - visibleDocs.length - prev.length;
       if (slotsAvailable <= 0) return prev;
       return [...prev, ...valid.slice(0, slotsAvailable)];
     });
-  }, [existingDocs.length]);
+  }, [visibleDocs.length]);
 
   const handleRemoveFile = useCallback((index: number) => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
-  const handleDeleteExistingDoc = useCallback(async (docId: number) => {
-    setDeletingDocId(docId);
-    try {
-      await documentosService.deleteById(docId);
-      setExistingDocs((prev) => prev.filter((d) => d.id !== docId));
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar el documento');
-    } finally {
-      setDeletingDocId(null);
-    }
+  const handleDeleteExistingDoc = useCallback((docId: number) => {
+    setDocsToDelete((prev) => [...prev, docId]);
   }, []);
+
+  const getDocFileSize = (doc: Documento): number => {
+    if (doc.tamanoBytes) return Number(doc.tamanoBytes) || 0;
+    return doc.tamanio ?? 0;
+  };
 
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -232,14 +263,54 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
+  const handleViewDoc = (doc: Documento) => {
+    const url = doc.urlPrefirmada || doc.urlCompleta || doc.s3Url;
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadDoc = async (doc: Documento) => {
+    const url = doc.urlPrefirmada || doc.urlCompleta || doc.s3Url;
+    if (!url) return;
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = doc.nombreOriginal || doc.nombreArchivo;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const renderSortHeader = (field: string, label: string) => (
+    <th
+      className="border border-gray-300 px-4 py-3 text-left cursor-pointer select-none hover:bg-gray-100 transition-colors"
+      onClick={() => handleSort(field)}
+    >
+      <div className="flex items-center gap-1">
+        {label}
+        {sortField === field ? (
+          sortDirection === 'asc' ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />
+        ) : (
+          <FiChevronDown size={14} className="opacity-30" />
+        )}
+      </div>
+    </th>
+  );
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       setError('');
       setSuccess('');
 
-      // Validar que haya al menos 1 archivo (nuevo o existente)
-      if (existingDocs.length + selectedFiles.length === 0) {
+      // Validar que haya al menos 1 archivo (nuevo o existente, excluyendo los marcados para eliminar)
+      if (visibleDocs.length + selectedFiles.length === 0) {
         setFileValidationError('Debe adjuntar al menos un archivo de evidencia.');
         return;
       }
@@ -268,6 +339,15 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
           savedId = created.id;
           setSuccess('Registro creado correctamente');
         }
+        // Eliminar archivos marcados para borrar
+        if (docsToDelete.length > 0) {
+          try {
+            await Promise.all(docsToDelete.map(id => documentosService.deleteById(id)));
+          } catch {
+            // Continuar aunque falle alguna eliminación
+          }
+        }
+
         // Subir archivos adjuntos si hay seleccionados
         if (selectedFiles.length > 0) {
           try {
@@ -290,7 +370,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
         setError(err instanceof Error ? err.message : 'Error al guardar');
       }
     },
-    [editingItem, formData, selectedFiles, existingDocs.length, handleCloseModal, loadData]
+    [editingItem, formData, selectedFiles, docsToDelete, visibleDocs.length, handleCloseModal, loadData]
   );
 
   const handleDeleteClick = useCallback((id: number) => setDeleteConfirmId(id), []);
@@ -302,6 +382,15 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
     setDeleteLoading(true);
     setError('');
     try {
+      // Eliminar documentos relacionados antes de eliminar el registro
+      try {
+        const docs = await documentosService.getByReference('sedes_asistencia', deleteConfirmId);
+        if (Array.isArray(docs) && docs.length > 0) {
+          await Promise.all(docs.map(d => documentosService.deleteById(d.id)));
+        }
+      } catch {
+        // Continuar con la eliminación del registro aunque fallen las eliminaciones de documentos
+      }
       await sedesRegistrosService.delete(deleteConfirmId);
       setSuccess('Registro eliminado correctamente');
       setDeleteConfirmId(null);
@@ -405,12 +494,12 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
             <table className="w-full border-collapse app-table min-w-[900px]">
               <thead>
                 <tr className="bg-gray-50">
-                  <th className="border border-gray-300 px-4 py-3 text-left">Fecha</th>
-                  <th className="border border-gray-300 px-4 py-3 text-left">Colaborador</th>
-                  <th className="border border-gray-300 px-4 py-3 text-left">Documento</th>
-                  <th className="border border-gray-300 px-4 py-3 text-left">Departamento</th>
-                  <th className="border border-gray-300 px-4 py-3 text-left">Asistió</th>
-                  <th className="border border-gray-300 px-4 py-3 text-left">Horario</th>
+                  {renderSortHeader('fecha', 'Fecha')}
+                  {renderSortHeader('nombreColaborador', 'Colaborador')}
+                  {renderSortHeader('documentoIdentidad', 'Documento')}
+                  {renderSortHeader('departamento', 'Departamento')}
+                  {renderSortHeader('asistioHoy', 'Asistió')}
+                  {renderSortHeader('horarioJornada', 'Horario')}
                   <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>
                 </tr>
               </thead>
@@ -589,7 +678,8 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
                 value={formData.fecha}
                 onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                readOnly={!!editingItem}
+                className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${editingItem ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
               />
             </div>
             <div>
@@ -732,9 +822,9 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
             )}
 
             {/* Lista de archivos existentes (guardados en el servidor) */}
-            {existingDocs.length > 0 && (
+            {visibleDocs.length > 0 && (
               <ul className="mt-2 space-y-1">
-                {existingDocs.map((doc) => (
+                {visibleDocs.map((doc) => (
                   <li
                     key={`existing-${doc.id}`}
                     className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm"
@@ -743,23 +833,36 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
                       <FiFileText className="text-green-600 shrink-0" size={16} />
                       <span className="truncate">{doc.nombreOriginal || doc.nombreArchivo}</span>
                       <span className="text-xs text-gray-400 shrink-0">
-                        ({formatFileSize(doc.tamanio ?? 0)})
+                        ({formatFileSize(getDocFileSize(doc))})
                       </span>
                       <span className="text-xs text-green-600 shrink-0 font-medium">Guardado</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteExistingDoc(doc.id)}
-                      disabled={deletingDocId === doc.id}
-                      className="text-red-400 hover:text-red-600 ml-2 shrink-0 disabled:opacity-50"
-                      title="Eliminar archivo"
-                    >
-                      {deletingDocId === doc.id ? (
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
-                      ) : (
+                    <div className="flex items-center gap-1 ml-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleViewDoc(doc)}
+                        className="text-blue-400 hover:text-blue-600 transition-colors"
+                        title="Visualizar archivo"
+                      >
+                        <FiExternalLink size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadDoc(doc)}
+                        className="text-green-500 hover:text-green-700 transition-colors"
+                        title="Descargar archivo"
+                      >
+                        <FiDownload size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExistingDoc(doc.id)}
+                        className="text-red-400 hover:text-red-600 transition-colors"
+                        title="Eliminar archivo"
+                      >
                         <FiTrash2 size={16} />
-                      )}
-                    </button>
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -767,7 +870,7 @@ export function SedesRegistrosView({ pageTitle }: SedesRegistrosViewProps) {
 
             {/* Lista de archivos nuevos seleccionados */}
             {selectedFiles.length > 0 && (
-              <ul className={`${existingDocs.length > 0 ? 'mt-1' : 'mt-2'} space-y-1`}>
+              <ul className={`${visibleDocs.length > 0 ? 'mt-1' : 'mt-2'} space-y-1`}>
                 {selectedFiles.map((file, idx) => (
                   <li
                     key={`${file.name}-${idx}`}
