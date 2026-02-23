@@ -68,6 +68,7 @@ function ActividadesContent() {
   const [esActividadClienteFilter, setEsActividadClienteFilter] = useState<'' | 'INTERNO' | 'CLIENTE'>('');
   const [estadoPlazoFilter, setEstadoPlazoFilter] = useState<string>('');
   const [estadoEjecucionFilter, setEstadoEjecucionFilter] = useState<string>('');
+  const [responsableFilter, setResponsableFilter] = useState<string>('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<FormDataActividad>({
     componenteId: 0,
@@ -437,15 +438,25 @@ function ActividadesContent() {
     }
   };
 
+  const responsablesUnicos = useMemo(() => {
+    const nombres = new Set<string>();
+    actividades.forEach((a) => {
+      const nombre = a.responsable?.nombreCompleto?.trim();
+      if (nombre) nombres.add(nombre);
+    });
+    return Array.from(nombres).sort((a, b) => a.localeCompare(b));
+  }, [actividades]);
+
   const actividadesFiltradas = useMemo(() => {
     return actividades.filter((a) => {
       const matchComponente = componenteIdFilter === '' || a.componenteId === componenteIdFilter;
       const matchTipoActividad = esActividadClienteFilter === '' || (a.tipoCronograma ?? 'INTERNO') === esActividadClienteFilter;
       const matchPlazo = estadoPlazoFilter === '' || (a.estadoActividadPlazo === estadoPlazoFilter);
       const matchEjecucion = estadoEjecucionFilter === '' || (a.estadoActividadEjecucion === estadoEjecucionFilter);
-      return matchComponente && matchTipoActividad && matchPlazo && matchEjecucion;
+      const matchResponsable = responsableFilter === '' || (a.responsable?.nombreCompleto === responsableFilter);
+      return matchComponente && matchTipoActividad && matchPlazo && matchEjecucion && matchResponsable;
     });
-  }, [actividades, componenteIdFilter, esActividadClienteFilter, estadoPlazoFilter, estadoEjecucionFilter]);
+  }, [actividades, componenteIdFilter, esActividadClienteFilter, estadoPlazoFilter, estadoEjecucionFilter, responsableFilter]);
 
   const actividadEdit = useMemo(
     () => (editingId != null ? actividades.find((a) => a.id === editingId) ?? null : null),
@@ -462,7 +473,7 @@ function ActividadesContent() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [componenteIdFilter, esActividadClienteFilter, estadoPlazoFilter, estadoEjecucionFilter, actividadesFiltradas.length]);
+  }, [componenteIdFilter, esActividadClienteFilter, estadoPlazoFilter, estadoEjecucionFilter, responsableFilter, actividadesFiltradas.length]);
 
   if (!puedeAcceder) return null;
   if (loading) {
@@ -557,6 +568,19 @@ function ActividadesContent() {
                   ))}
                 </select>
               </div>
+              <div className="app-filters-field">
+                <label className="app-filters-label">Responsable</label>
+                <select
+                  value={responsableFilter}
+                  onChange={(e) => setResponsableFilter(e.target.value)}
+                  className="app-filters-select"
+                >
+                  <option value="">Todos</option>
+                  {responsablesUnicos.map((nombre) => (
+                    <option key={nombre} value={nombre}>{nombre}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
 
@@ -576,6 +600,7 @@ function ActividadesContent() {
                       <th className="border border-gray-300 px-4 py-3 text-left">Fin</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Estado plazo</th>
                       <th className="border border-gray-300 px-4 py-3 text-left">Estado ejecución</th>
+                      <th className="border border-gray-300 px-4 py-3 text-left">Responsable</th>
                       {(puedeCrear || puedeEliminar) && <th className="border border-gray-300 px-4 py-3 text-left">Acciones</th>}
                       <th className="border border-gray-300 px-4 py-3 text-left">Reportar avance</th>
                     </tr>
@@ -592,6 +617,7 @@ function ActividadesContent() {
                         <td className="border border-gray-300 px-4 py-3 text-gray-600 whitespace-nowrap">{(a.fechaFin && formatFechaDiaMesAnio(String(a.fechaFin))) || '-'}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.estadoActividadPlazo}</td>
                         <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.estadoActividadEjecucion}</td>
+                        <td className="border border-gray-300 px-4 py-3 text-gray-600">{a.responsable?.nombreCompleto ?? '-'}</td>
                         {(puedeCrear || puedeEliminar) && (
                           <td className="border border-gray-300 px-4 py-3">
                             <div className="app-actions-cell">
@@ -668,10 +694,13 @@ function ActividadesContent() {
                   <p className="text-sm text-gray-600 mb-1">
                     {(a.fechaInicio && formatFechaDiaMesAnio(String(a.fechaInicio))) || '-'} – {(a.fechaFin && formatFechaDiaMesAnio(String(a.fechaFin))) || '-'}
                   </p>
-                  <div className="flex flex-wrap gap-1 mb-3">
+                  <div className="flex flex-wrap gap-1 mb-2">
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadPlazo}</span>
                     <span className="px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700">{a.estadoActividadEjecucion}</span>
                   </div>
+                  <p className="text-sm text-gray-600 mb-3">
+                    <span className="font-medium">Responsable:</span> {a.responsable?.nombreCompleto ?? '-'}
+                  </p>
                   {(puedeCrear || puedeEliminar || puedeReportarAvance) && (
                     <div className="app-actions-cell justify-end gap-2 pt-3 border-t border-gray-200">
                       {puedeCrear && (

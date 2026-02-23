@@ -19,6 +19,8 @@ export interface ActividadCronograma {
   tipoCronograma?: TipoCronograma;
   /** Número de reportes de avance registrados para esta actividad (solo lectura, viene del backend). */
   cantidadReportes?: number;
+  /** Datos del responsable asociado (solo lectura, viene del backend). */
+  responsable?: { id: number; nombreCompleto: string } | null;
 }
 
 export interface CreateActividadCronogramaRequest {
