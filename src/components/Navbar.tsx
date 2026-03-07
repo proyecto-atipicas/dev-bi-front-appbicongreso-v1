@@ -21,7 +21,9 @@ import {
   FiTrendingUp,
   FiRadio,
   FiSettings,
-  FiMapPin
+  FiMapPin,
+  FiCamera,
+  FiImage
 } from 'react-icons/fi';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
@@ -176,6 +178,16 @@ export default function Navbar() {
       children: [
         { href: '/sedes/asistencia', label: 'Registro de asistencia', icon: FiMapPin, moduleCode: 'SEDES' },
         { href: '/sedes/novedades', label: 'Registro de novedades', icon: FiFileText, moduleCode: 'SEDES' },
+      ],
+    },
+    {
+      id: 'evidencias-th',
+      label: 'Evidencias TH',
+      icon: FiCamera,
+      moduleCodes: ['EVIDENCIAS_TH'],
+      children: [
+        { href: '/evidencias-th/registrar', label: 'Registrar Evidencia', icon: FiCamera, moduleCode: 'EVIDENCIAS_TH' },
+        { href: '/evidencias-th/visualizar', label: 'Visualizar Evidencias', icon: FiImage, moduleCode: 'EVIDENCIAS_TH' },
       ],
     },
   ];
