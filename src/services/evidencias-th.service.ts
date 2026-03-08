@@ -35,7 +35,8 @@ export const evidenciasThService = {
       if (!data.area?.trim()) throw new Error('El área es requerida');
       if (!data.departamentoCode?.trim()) throw new Error('El departamento es requerido');
       if (!data.municipioCode?.trim()) throw new Error('El municipio es requerido');
-      if (!data.puesto_des?.trim()) throw new Error('El puesto es requerido');
+      if (!data.puestoDes?.trim()) throw new Error('El puesto es requerido');
+      if (!data.mesaDes?.trim()) throw new Error('La mesa es requerida');
       const response = await api.post<EvidenciaTh>('/evidencias-th', data);
       return response.data;
     } catch (error) {

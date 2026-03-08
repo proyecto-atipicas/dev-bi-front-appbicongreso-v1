@@ -192,12 +192,25 @@ export default function Navbar() {
     },
   ];
 
-  const visibleNavItems = navStructure.filter((item) => {
-    if (isGroup(item)) {
-      return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
-    }
-    return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
-  });
+  const isSuperUser = user?.isSuperUser === true;
+
+  const visibleNavItems = navStructure
+    .filter((item) => {
+      if (!isSuperUser) {
+        return isGroup(item) && item.id === 'evidencias-th';
+      }
+      if (isGroup(item)) {
+        return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
+      }
+      return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
+    })
+    .map((item) => {
+      // For non-super users, only show "Registrar Evidencia" inside Evidencias TH
+      if (!isSuperUser && isGroup(item) && item.id === 'evidencias-th') {
+        return { ...item, children: item.children.filter((c) => c.href === '/evidencias-th/registrar') };
+      }
+      return item;
+    });
 
   return (
     <>

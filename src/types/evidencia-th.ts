@@ -6,6 +6,7 @@ export interface EvidenciaTh {
   cargo: string;
   area: string;
   puestoDes: string | null;
+  mesaDes: string | null;
   departamentoCode: string;
   municipioCode: string;
   departamentoNombre?: string;
@@ -31,9 +32,10 @@ export interface CreateEvidenciaThRequest {
   nombre: string;
   cargo: string;
   area: string;
+  puestoDes: string;
+  mesaDes: string;
   departamentoCode: string;
   municipioCode: string;
-  puesto_des: string;
 }
 
 export interface DocumentoEvidenciaTh {

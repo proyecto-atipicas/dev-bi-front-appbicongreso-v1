@@ -5,12 +5,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { evidenciasThService } from '@/services/evidencias-th.service';
 import { diviDepartamentosService } from '@/services/divi-departamentos.service';
 import { diviMunicipiosService } from '@/services/divi-municipios.service';
-import { diviPuestosService } from '@/services/divi-puestos.service';
 import { documentosService } from '@/services/documentos.service';
 import { EvidenciaTh } from '@/types/evidencia-th';
 import { DiviDepartamento } from '@/types/divi-departamento';
 import { DiviMunicipio } from '@/types/divi-municipio';
-import { DiviPuesto } from '@/types/divi-puesto';
 import {
   FiX, FiSave, FiPlus, FiUploadCloud, FiTrash2, FiFileText,
   FiChevronUp, FiChevronDown,
@@ -56,7 +54,6 @@ export default function RegistrarEvidenciaView() {
   const [items, setItems] = useState<EvidenciaTh[]>([]);
   const [departamentos, setDepartamentos] = useState<DiviDepartamento[]>([]);
   const [municipiosForm, setMunicipiosForm] = useState<DiviMunicipio[]>([]);
-  const [puestosForm, setPuestosForm] = useState<DiviPuesto[]>([]);
   const [municipiosFiltro, setMunicipiosFiltro] = useState<DiviMunicipio[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -73,6 +70,7 @@ export default function RegistrarEvidenciaView() {
   const [formDepartamento, setFormDepartamento] = useState('');
   const [formMunicipio, setFormMunicipio] = useState('');
   const [formPuesto, setFormPuesto] = useState('');
+  const [formMesa, setFormMesa] = useState('');
 
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -128,11 +126,6 @@ export default function RegistrarEvidenciaView() {
     diviMunicipiosService.getByDepartamento(formDepartamento).then(setMunicipiosForm);
   }, [showModal, formDepartamento]);
 
-  // Load puestos for form when form municipio changes
-  useEffect(() => {
-    if (!showModal || !formDepartamento || !formMunicipio) { setPuestosForm([]); return; }
-    diviPuestosService.getByDepartamentoAndMunicipio(formDepartamento, formMunicipio).then(setPuestosForm);
-  }, [showModal, formDepartamento, formMunicipio]);
 
   const handleSort = useCallback((field: string) => {
     if (sortField === field) {
@@ -157,6 +150,9 @@ export default function RegistrarEvidenciaView() {
       } else if (sortField === 'puestoDes') {
         valA = a.puestoDes || '';
         valB = b.puestoDes || '';
+      } else if (sortField === 'mesaDes') {
+        valA = a.mesaDes || '';
+        valB = b.mesaDes || '';
       } else {
         valA = String((a as unknown as Record<string, unknown>)[sortField] ?? '');
         valB = String((b as unknown as Record<string, unknown>)[sortField] ?? '');
@@ -204,6 +200,7 @@ export default function RegistrarEvidenciaView() {
     setFormDepartamento('');
     setFormMunicipio('');
     setFormPuesto('');
+    setFormMesa('');
     setSelectedFiles([]);
     setFileValidationError('');
     setShowModal(true);
@@ -260,16 +257,16 @@ export default function RegistrarEvidenciaView() {
 
     const fechaISO = new Date(formFechaHora).toISOString();
 
-    const selectedPuesto = puestosForm.find(p => p.Cod_Puesto === formPuesto);
     const payload = {
       fechaHora: fechaISO,
       cedula: formCedula.trim(),
       nombre: formNombre.trim(),
       cargo: formCargo.trim(),
       area: formArea.trim(),
+      puestoDes: formPuesto.trim(),
+      mesaDes: formMesa.trim(),
       departamentoCode: formDepartamento.trim(),
       municipioCode: formMunicipio.trim(),
-      puesto_des: selectedPuesto?.Puesto || formPuesto,
     };
 
     try {
@@ -297,7 +294,7 @@ export default function RegistrarEvidenciaView() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error al guardar');
     }
-  }, [formFechaHora, formCedula, formNombre, formCargo, formArea, formDepartamento, formMunicipio, formPuesto, puestosForm, selectedFiles, handleCloseModal, loadData]);
+  }, [formFechaHora, formCedula, formNombre, formCargo, formArea, formDepartamento, formMunicipio, formPuesto, formMesa, selectedFiles, handleCloseModal, loadData]);
 
   const renderSortHeader = (field: string, label: string) => (
     <th
@@ -413,12 +410,13 @@ export default function RegistrarEvidenciaView() {
                   {renderSortHeader('departamento', 'Departamento')}
                   {renderSortHeader('municipio', 'Municipio')}
                   {renderSortHeader('puestoDes', 'Puesto')}
+                  {renderSortHeader('mesaDes', 'Mesa')}
                 </tr>
               </thead>
               <tbody>
                 {paginatedItems.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                    <td colSpan={9} className="border border-gray-300 px-4 py-8 text-center text-gray-500">
                       No hay registros. {puedeCrear && 'Use "Registrar Evidencia" para crear uno.'}
                     </td>
                   </tr>
@@ -438,6 +436,9 @@ export default function RegistrarEvidenciaView() {
                       </td>
                       <td className="border border-gray-300 px-4 py-3 text-gray-600">
                         {item.puestoDes || '—'}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-3 text-gray-600">
+                        {item.mesaDes || '—'}
                       </td>
                     </tr>
                   ))
@@ -474,7 +475,8 @@ export default function RegistrarEvidenciaView() {
                     {item.departamentoNombre || item.departamentoCode || '—'}
                     {item.municipioNombre || item.municipioCode ? ` / ${item.municipioNombre || item.municipioCode}` : ''}
                   </p>
-                  <p className="text-sm text-gray-600">Puesto: {item.puestoDes || '—'}</p>
+                  <p className="text-sm text-gray-600 mb-1">Puesto: {item.puestoDes || '—'}</p>
+                  <p className="text-sm text-gray-600">Mesa: {item.mesaDes || '—'}</p>
                 </div>
               ))
             )}
@@ -601,7 +603,7 @@ export default function RegistrarEvidenciaView() {
               <label className="block text-sm font-medium mb-1">Departamento *</label>
               <select
                 value={formDepartamento}
-                onChange={(e) => { setFormDepartamento(e.target.value); setFormMunicipio(''); setFormPuesto(''); }}
+                onChange={(e) => { setFormDepartamento(e.target.value); setFormMunicipio(''); }}
                 required
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
@@ -615,7 +617,7 @@ export default function RegistrarEvidenciaView() {
               <label className="block text-sm font-medium mb-1">Municipio *</label>
               <select
                 value={formMunicipio}
-                onChange={(e) => { setFormMunicipio(e.target.value); setFormPuesto(''); }}
+                onChange={(e) => setFormMunicipio(e.target.value)}
                 required
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
@@ -627,20 +629,29 @@ export default function RegistrarEvidenciaView() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Puesto *</label>
-            <select
-              value={formPuesto}
-              onChange={(e) => setFormPuesto(e.target.value)}
-              required
-              disabled={!formMunicipio}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-            >
-              <option value="">Seleccione puesto</option>
-              {puestosForm.map((p) => (
-                <option key={p.Cod_Puesto} value={p.Cod_Puesto}>{p.Puesto || p.Cod_Puesto}</option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Puesto *</label>
+              <input
+                type="text"
+                value={formPuesto}
+                onChange={(e) => setFormPuesto(e.target.value)}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Nombre del puesto"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Mesa *</label>
+              <input
+                type="text"
+                value={formMesa}
+                onChange={(e) => setFormMesa(e.target.value)}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Mesa"
+              />
+            </div>
           </div>
 
           {/* File upload */}
