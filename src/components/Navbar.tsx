@@ -21,7 +21,9 @@ import {
   FiTrendingUp,
   FiRadio,
   FiSettings,
-  FiMapPin
+  FiMapPin,
+  FiCamera,
+  FiImage
 } from 'react-icons/fi';
 
 type IconType = React.ComponentType<{ size?: number; className?: string }>;
@@ -178,14 +180,37 @@ export default function Navbar() {
         { href: '/sedes/novedades', label: 'Registro de novedades', icon: FiFileText, moduleCode: 'SEDES' },
       ],
     },
+    {
+      id: 'evidencias-th',
+      label: 'Evidencias TH',
+      icon: FiCamera,
+      moduleCodes: ['EVIDENCIAS_TH'],
+      children: [
+        { href: '/evidencias-th/registrar', label: 'Registrar Evidencia', icon: FiCamera, moduleCode: 'EVIDENCIAS_TH' },
+        { href: '/evidencias-th/visualizar', label: 'Visualizar Evidencias', icon: FiImage, moduleCode: 'EVIDENCIAS_TH' },
+      ],
+    },
   ];
 
-  const visibleNavItems = navStructure.filter((item) => {
-    if (isGroup(item)) {
-      return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
-    }
-    return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
-  });
+  const isSuperUser = user?.isSuperUser === true;
+
+  const visibleNavItems = navStructure
+    .filter((item) => {
+      if (!isSuperUser) {
+        return isGroup(item) && item.id === 'evidencias-th';
+      }
+      if (isGroup(item)) {
+        return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
+      }
+      return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
+    })
+    .map((item) => {
+      // For non-super users, only show "Registrar Evidencia" inside Evidencias TH
+      if (!isSuperUser && isGroup(item) && item.id === 'evidencias-th') {
+        return { ...item, children: item.children.filter((c) => c.href === '/evidencias-th/registrar') };
+      }
+      return item;
+    });
 
   return (
     <>
