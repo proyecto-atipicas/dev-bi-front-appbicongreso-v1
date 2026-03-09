@@ -194,23 +194,16 @@ export default function Navbar() {
 
   const isSuperUser = user?.isSuperUser === true;
 
-  const visibleNavItems = navStructure
-    .filter((item) => {
-      if (!isSuperUser) {
-        return isGroup(item) && item.id === 'evidencias-th';
-      }
-      if (isGroup(item)) {
-        return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
-      }
-      return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
-    })
-    .map((item) => {
-      // For non-super users, only show "Registrar Evidencia" inside Evidencias TH
-      if (!isSuperUser && isGroup(item) && item.id === 'evidencias-th') {
-        return { ...item, children: item.children.filter((c) => c.href === '/evidencias-th/registrar') };
-      }
-      return item;
-    });
+  const visibleNavItems = navStructure.filter((item) => {
+    // Hide Evidencias TH for non-super users
+    if (!isSuperUser && isGroup(item) && item.id === 'evidencias-th') {
+      return false;
+    }
+    if (isGroup(item)) {
+      return item.moduleCodes.some((code) => canAccessModule(code, 'CONSULTA'));
+    }
+    return canAccessModule((item as NavSingle).moduleCode, 'CONSULTA');
+  });
 
   return (
     <>
