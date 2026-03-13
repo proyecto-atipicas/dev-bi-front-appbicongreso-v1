@@ -11,7 +11,7 @@ import {
   UpdateThRegistroRequest,
 } from '@/types/th-registro';
 import { DiviDepartamento } from '@/types/divi-departamento';
-import { FiX, FiSave, FiUserPlus, FiEdit, FiUploadCloud, FiTrash2, FiFileText } from 'react-icons/fi';
+import { FiX, FiSave, FiUserPlus, FiEdit, FiUploadCloud, FiTrash2, FiFileText, FiDownload, FiExternalLink } from 'react-icons/fi';
 import { documentosService, Documento } from '@/services/documentos.service';
 import Pagination from '@/components/Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -249,10 +249,39 @@ function ThPageContent() {
     }
   }, []);
 
+  const getDocFileSize = (doc: Documento): number => {
+    if (doc.tamanoBytes) return Number(doc.tamanoBytes) || 0;
+    return doc.tamanio ?? 0;
+  };
+
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const handleViewDoc = (doc: Documento) => {
+    const url = doc.urlPrefirmada || doc.urlCompleta || doc.s3Url;
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadDoc = async (doc: Documento) => {
+    const url = doc.urlPrefirmada || doc.urlCompleta || doc.s3Url;
+    if (!url) return;
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = doc.nombreOriginal || doc.nombreArchivo;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleSubmit = useCallback(
@@ -778,23 +807,41 @@ function ThPageContent() {
                       <FiFileText className="text-green-600 shrink-0" size={16} />
                       <span className="truncate">{doc.nombreOriginal || doc.nombreArchivo}</span>
                       <span className="text-xs text-gray-400 shrink-0">
-                        ({formatFileSize(doc.tamanio ?? 0)})
+                        ({formatFileSize(getDocFileSize(doc))})
                       </span>
                       <span className="text-xs text-green-600 shrink-0 font-medium">Guardado</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteExistingDoc(doc.id)}
-                      disabled={deletingDocId === doc.id}
-                      className="text-red-400 hover:text-red-600 ml-2 shrink-0 disabled:opacity-50"
-                      title="Eliminar archivo"
-                    >
-                      {deletingDocId === doc.id ? (
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
-                      ) : (
-                        <FiTrash2 size={16} />
-                      )}
-                    </button>
+                    <div className="flex items-center gap-1 ml-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleViewDoc(doc)}
+                        className="text-blue-400 hover:text-blue-600 transition-colors"
+                        title="Visualizar archivo"
+                      >
+                        <FiExternalLink size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadDoc(doc)}
+                        className="text-green-500 hover:text-green-700 transition-colors"
+                        title="Descargar archivo"
+                      >
+                        <FiDownload size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExistingDoc(doc.id)}
+                        disabled={deletingDocId === doc.id}
+                        className="text-red-400 hover:text-red-600 transition-colors disabled:opacity-50"
+                        title="Eliminar archivo"
+                      >
+                        {deletingDocId === doc.id ? (
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400 border-t-transparent" />
+                        ) : (
+                          <FiTrash2 size={16} />
+                        )}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
